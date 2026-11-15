@@ -14,7 +14,7 @@ import {
   outdentRawText,
 } from '../markdown/listOperations';
 import { wireTableInteractions, handleTableKeyDown, focusCell } from './tableInteractions';
-import { wireToolbar, executeCommand } from './toolbarWiring';
+import { wireToolbar, executeCommand, updateToolbarActiveStates } from './toolbarWiring';
 import { refreshAiReviewSummary, resetAiReviewNavigation, wireAiReview } from './aiReview';
 import { wireBlockFocus } from './blockFocus';
 import { wireBlockDelete } from './blockDelete';
@@ -68,6 +68,7 @@ import {
 } from './editorState';
 import { formatMarkdownDiff, formatRawDiff } from '../markdown/diffEngine';
 import { updateRawLineNumbers } from './rawLineNumbers';
+import { handleListAutoFormat } from './listAutoFormat';
 import {
   syncBlockLineAttributes,
   getVisibleLineInFormatted,
@@ -2414,6 +2415,14 @@ export function initMarkdownEditor(): void {
   };
 
   canvas.addEventListener('beforeinput', handleBeforeInput as EventListener);
+  // Markdown list shortcuts: "- " / "1. " start a list, "[ ] " in a bullet makes it a task
+  canvas.addEventListener('beforeinput', ((e: InputEvent) => {
+    handleListAutoFormat(e, canvas, () => {
+      wireTaskCheckboxes();
+      emitCanvasEdit();
+      updateToolbarActiveStates();
+    });
+  }) as EventListener);
   textarea.addEventListener('beforeinput', handleBeforeInput as EventListener);
 
   canvas.addEventListener('paste', (e: ClipboardEvent) => {
