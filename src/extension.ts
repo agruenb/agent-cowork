@@ -885,6 +885,12 @@ export async function revealActiveFileInTree(
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   console.log('Congratulations, your extension "agent-cowork" is now active!');
 
+  // Test-only hook for the real-VS Code end-to-end suite (test/e2e). Only set when the test
+  // driver launches VS Code with AGENT_COWORK_E2E=1; never active in normal use.
+  if (process.env.AGENT_COWORK_E2E === '1') {
+    (globalThis as Record<string, unknown>).__agentCoworkE2E = { vscode, context };
+  }
+
   setCoworkManagerContext(context);
 
   const config = vscode.workspace.getConfiguration('agentCowork');

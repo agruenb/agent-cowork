@@ -92,7 +92,8 @@ describe('Markdown Serializer - Nested Lists', () => {
         </ol>
       `;
       const md = serializeHtml(html);
-      assert.strictEqual(md.trim(), '1. Step 1\n  1. Substep 1.1\n  2. Substep 1.2\n2. Step 2');
+      // Content under "1. " must be indented by the marker width (3) to stay nested in CommonMark.
+      assert.strictEqual(md.trim(), '1. Step 1\n   1. Substep 1.1\n   2. Substep 1.2\n2. Step 2');
     });
   });
 
@@ -154,7 +155,7 @@ describe('Markdown Serializer - Nested Lists', () => {
         </ol>
       `;
       const md = serializeHtml(html);
-      assert.strictEqual(md.trim(), '1. Setup project\n  - [x] Init repo');
+      assert.strictEqual(md.trim(), '1. Setup project\n   - [x] Init repo');
     });
   });
 

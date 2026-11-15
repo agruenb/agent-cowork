@@ -1,0 +1,60 @@
+{
+  "doc": "large_checkbox_table_only.md",
+  "content": "# Rich Markdown Example\n\nThis file *~~*demonstrates*~~* a fuller Markdown layout with checklist items, tables, lists, links, and a code sample.\n\nWas gayed ab ir buddies.\n\n- dioawd\n  - ihofie\n\nWas geh ab meine Broskies\n\n- eifbnoefbn\n\noihdofdifohjo jdifho. Das ist eine Botschaft\n\n## Overview das is eine Überschrift und die wird immer länger bis sie die das nächste Ziel erreicht\n\nWas gayed abd\n\n- [ ] was gayed ab\n- [x] Hier gayed wses\n\n- Ein Satz.\n\ndwdwd\n\nsdd\n\n1. khefe\n2. eofpenf\n\n- [ ] \n\nThis document is designed to show how Markdown can be used for:\n\n- project planning\n- task\n- tracking\n- documentation\n- quick reference notes\n- code examples\n- Was gayed ab\n\n## Checklist\n\n- [x] Review the project scope\n- [ ] Final review of formatting\n- [x] Define the main goals\n- [x] Draft the structure\n- [x] Add supporting examples\n- [ ] Share the final result\n\n## Priority Tasks\n\nHey was gayed ab. Wir sind hier und habe viel Spaß!!.\n\n1. jfi 1.\n2. Start with a clear objective.\n3. Group related information into sections.\n4. Use tables for structured data.\n5. Keep lists readable and concise.\n6. Include examples to explain the format.\n7. Was gayed ab\n\n### Subtasks\n\n- Write a clear introduction\n- Add links to external resources\n- Include a sample table\n- Add code formatting\n- Finalize the document structure\n\n## Useful Links\n\n- [Markdown Guide](https://www.markdownguide.org/)\n- [GitHub Docs: Writing on GitHub](https://docs.github.com/en/get-started/writing-on-github)\n- [MDN Web Docs](https://developer.mozilla.org/)\n- [W3Schools HTML Tables](https://www.w3schools.com/html/html_tables.asp)\n\n## Status Table\n\n| Section | Owner | Status | Notes |\n| --- | --- | --- | --- |\n| Design | Team B | In Progress | Layout refinements are ongoing |\n| Planning | Team A | Complete | Requirements were clarified |\n| Development | Team C | Planned | Implementation pending |\n| Testing | QA | Pending | Schedule to be confirmed |\n| Documentation | Docs | In Progress | Content update in progress |\n\n## Example Checklist Table\n\nwas gayed ab\n\nwdwd hjier gayed sba ih getheos\n\n| Task | Priority | Comment | Status |\n| --- | --- | --- | --- |\n| Draft overview | High | Completed | [x] |\n| Add links was gayed ab Bitches | Medium Hier | Completed | [x] |\n| Add code sample | Medium | Included | [ ] |\n| Review formatting | High | Needs final pass | [ ] |\n| Publish final version | High | Pending | dfwfev [x] |\n\n# Hier gayeds weiter\n\nwas gayed ab ihr looser\n\n### Numbered list\n\n1. Clarify the purpose of the page.\n2. Group key facts into meaningful sections.\n3. Add examples to improve readability.\n4. Validate the final layout.\n5. Publish or share the result.\n\n### Bulleted list\n\n- Keep headings consistent\n- Use short paragraphs\n- Add tables when data is structured\n- Use links when helpful\n- Keep code blocks focused and small\n\n### Nested list\n\n- Project Notes\n  - Goals\n  - Timeline\n  - Risks\n- Documentation\n  - Overview\n  - Setup\n  - Usage\n- Review\n  - Content check\n  - Formatting check\n  - Sign-off\n\n## Code Example\n\n```python\n# Example Python snippet\nitems = [\"planning\", \"design\", \"development\", \"review\"]\n\nfor index, item in enumerate(items, start=1):\n    print(f\"{index}. {item}\")\n```\n\n| Spalte 1 | Text | Check |\n| --- | --- | --- |\n| Inhalt 1 | Nein | [x] |\n| Inhalt 4 | Hello | [x] |\n\n## Quotes and Notes\n\n> Was gayed ab at is easy to read and easy to maintain.\n> Hier gayed es ab Hello worlds\n\nThis paragraph sits between sections to show how regular content can flow naturally in a document.\n\n## Summary\n\nThis example includes:\n\n- headings\n- checklists\n- ordered and unordered lists\n- nested lists\n- a data table\n- external links\n- a code example\n- a short summary section\n\nIt is ready to be expanded into a full project brief, a task tracker, or a notes template.\n",
+  "seed": 505,
+  "invariant": "raw-roundtrip-does-not-edit",
+  "message": "raw mode round trip changed 1 lines",
+  "actions": [
+    {
+      "t": "click",
+      "pick": 0.366,
+      "where": "margin"
+    },
+    {
+      "t": "key",
+      "key": "ArrowDown",
+      "times": 2
+    },
+    {
+      "t": "key",
+      "key": "Enter",
+      "times": 2
+    },
+    {
+      "t": "key",
+      "key": "Home",
+      "times": 1
+    },
+    {
+      "t": "click",
+      "pick": 0.028,
+      "where": "start"
+    },
+    {
+      "t": "click",
+      "pick": 0.745,
+      "where": "end"
+    },
+    {
+      "t": "type",
+      "text": "ü"
+    },
+    {
+      "t": "key",
+      "key": "ArrowRight",
+      "times": 1
+    },
+    {
+      "t": "type",
+      "text": "TODO"
+    },
+    {
+      "t": "key",
+      "key": "Backspace",
+      "times": 3
+    },
+    {
+      "t": "rawRoundtrip"
+    }
+  ]
+}

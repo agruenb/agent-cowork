@@ -119,15 +119,43 @@ export function serializeInlineNodes(container: Node): string {
 /**
  * Recursively serializes a list element (ul or ol) and all its nested sublists into Markdown lines.
  */
-export function serializeListBlock(listEl: HTMLElement, indentLevel = 0): string[] {
+/** Visual width of leading whitespace (tabs count as 2, like the parser). */
+function indentWidth(indent: string): number {
+  return indent.replace(/\t/g, '  ').length;
+}
+
+/**
+ * Serializes a list. Items keep the indentation they were written with (data-indent from the
+ * parser) as long as they are still at the depth they were parsed at, so editing one line never
+ * re-indents unrelated nested lists. New or moved items get a default: 2 spaces below bullets and
+ * tasks, the marker width (e.g. 3 for "1. ") below ordered items, so they stay nested.
+ */
+export function serializeListBlock(
+  listEl: HTMLElement,
+  indentLevel = 0,
+  defaultIndent: string = '  '.repeat(indentLevel),
+  parentIndent: string | null = null
+): string[] {
   const lines: string[] = [];
-  const indent = '  '.repeat(indentLevel);
+  const directItems = Array.from(listEl.children).filter((c) => c.tagName.toLowerCase() === 'li');
+  const preserved = directItems
+    .map((li) => ({ raw: li.getAttribute('data-indent'), depth: li.getAttribute('data-depth') }))
+    .find(
+      ({ raw, depth }) =>
+        raw !== null &&
+        /^[ \t]*$/.test(raw) &&
+        depth === String(indentLevel) &&
+        (parentIndent === null ? indentWidth(raw) < 4 : indentWidth(raw) > indentWidth(parentIndent))
+    );
+  // One indent per list keeps siblings together even when some items are new.
+  const indent = preserved ? preserved.raw! : defaultIndent;
   const isOrdered =
     listEl.tagName.toLowerCase() === 'ol' ||
     listEl.getAttribute('data-block-type') === 'ordered_list' ||
     listEl.classList.contains('ordered-list');
 
-  let orderIndex = 1;
+  const startAttr = parseInt(listEl.getAttribute('start') || '', 10);
+  let orderIndex = Number.isFinite(startAttr) && startAttr >= 0 ? startAttr : 1;
 
   for (let i = 0; i < listEl.children.length; i++) {
     const child = listEl.children[i] as HTMLElement;
@@ -141,7 +169,7 @@ export function serializeListBlock(listEl: HTMLElement, indentLevel = 0): string
 
     // Handle browser-quirk where a sublist is placed directly inside parent list instead of inside li
     if (childTag === 'ul' || childTag === 'ol') {
-      const subLines = serializeListBlock(child, indentLevel + 1);
+      const subLines = serializeListBlock(child, indentLevel + 1, indent + '  ', indent);
       lines.push(...subLines);
       continue;
     }
@@ -168,14 +196,21 @@ export function serializeListBlock(listEl: HTMLElement, indentLevel = 0): string
       let text = serializeInlineNodes(contentEl).trim();
       // Remove any trailing/leading newlines that may have been caused by <br> in list items
       text = text.replace(/^\n+|\n+$/g, '').trim();
-      lines.push(`${indent}${prefix}${text}`);
+      // Keep blank lines between items of a "loose" list as written.
+      const blankBefore = parseInt(child.getAttribute('data-blank-before') || '0', 10);
+      if (lines.length > 0 && blankBefore > 0 && blankBefore < 10) {
+        for (let b = 0; b < blankBefore; b++) lines.push('');
+      }
+      const line = `${indent}${prefix}${text}`;
+      lines.push(!text && child.getAttribute('data-bare') === 'true' ? line.trimEnd() : line);
 
       // Inspect any nested lists inside this li (sublists whose immediate ancestor li is this child)
       const allSubLists = Array.from(child.querySelectorAll<HTMLElement>('ul, ol'));
       const nestedLists = allSubLists.filter((subList) => subList.closest('li') === child);
 
+      const childIndent = indent + (isOrdered && !isTaskItem ? ' '.repeat(prefix.length) : '  ');
       for (const subList of nestedLists) {
-        const subLines = serializeListBlock(subList, indentLevel + 1);
+        const subLines = serializeListBlock(subList, indentLevel + 1, childIndent, indent);
         lines.push(...subLines);
       }
     }
@@ -254,7 +289,9 @@ export function serializeBlockElement(blockEl: HTMLElement): string[] {
 
   // Horizontal Rule
   if (tagName === 'hr' || blockType === 'hr') {
-    return ['---'];
+    const hrEl = tagName === 'hr' ? blockEl : blockEl.querySelector('hr');
+    const marker = hrEl?.getAttribute('data-marker') || '';
+    return [/^(\*{3,}|-{3,}|_{3,})$/.test(marker) ? marker : '---'];
   }
 
   // Code Block

@@ -150,6 +150,14 @@ export interface MarkdownListItem {
   oldChecked?: boolean;
   diffHtml?: string;
   value?: number;
+  /** Leading whitespace exactly as written in the source (preserved on save). */
+  indent?: string;
+  /** Nesting depth at parse time (0 = top level); the indent is only reused at this depth. */
+  depth?: number;
+  /** Blank lines written directly before this item inside the list ("loose" lists). */
+  blankBefore?: number;
+  /** Empty item written as a bare marker ("-" / "2.") without a trailing space. */
+  bare?: boolean;
 }
 
 export interface MarkdownBlock {
@@ -172,6 +180,8 @@ export interface MarkdownBlock {
   rows?: string[][];
   startLine?: number;
   endLine?: number;
+  /** ordered lists: number of the first item (rendered as <ol start>) */
+  start?: number;
   /** image blocks: path as written in Markdown (empty while no image is selected) */
   src?: string;
   alt?: string;
@@ -197,6 +207,11 @@ export interface RenderContext {
 
 interface ParsedListLine {
   indent: number;
+  rawIndent: string;
+  /** ordered items: the number as written (a list keeps its first item's number as start) */
+  number?: number;
+  /** empty item written without a trailing space */
+  bare?: boolean;
   listType: 'task_list' | 'unordered_list' | 'ordered_list';
   checked?: boolean;
   text: string;
@@ -206,6 +221,7 @@ function matchListItem(line: string): ParsedListLine | null {
   const expanded = line.replace(/\t/g, '  ');
   const indentMatch = expanded.match(/^(\s*)/);
   const indent = indentMatch ? indentMatch[1].length : 0;
+  const rawIndent = (line.match(/^[ \t]*/) || [''])[0];
   const trimmed = line.trim();
 
   // Task list item: - [ ] or - [x] or * [ ] or + [ ]
@@ -213,6 +229,7 @@ function matchListItem(line: string): ParsedListLine | null {
   if (taskMatch) {
     return {
       indent,
+      rawIndent,
       listType: 'task_list',
       checked: taskMatch[1].toLowerCase() === 'x',
       text: taskMatch[2],
@@ -222,23 +239,31 @@ function matchListItem(line: string): ParsedListLine | null {
   // Unordered list item: - or * or + (exclude horizontal rules ---, ***, ___)
   const hrMatch = /^(\*{3,}|-{3,}|_{3,})$/.test(trimmed);
   if (!hrMatch) {
-    const unorderedMatch = trimmed.match(/^[-*+]\s+(.*)$/);
+    // An empty item ("- ", trimmed to "-") is still a list item (CommonMark); otherwise an
+    // empty bullet would split the list into list / paragraph / list on the next save.
+    // A lone "*" or "+" stays a paragraph (usually stray emphasis).
+    const unorderedMatch = trimmed.match(/^[-*+]\s+(.*)$/) || trimmed.match(/^-()$/);
     if (unorderedMatch) {
       return {
         indent,
+        rawIndent,
         listType: 'unordered_list',
-        text: unorderedMatch[1],
+        text: unorderedMatch[1] ?? '',
+        ...(!unorderedMatch[1] && !/\s$/.test(line) ? { bare: true } : {}),
       };
     }
   }
 
   // Ordered list item: 1. or 1)
-  const orderedMatch = trimmed.match(/^\d+[.)]\s+(.*)$/);
+  const orderedMatch = trimmed.match(/^(\d{1,9})[.)](?:\s+(.*))?$/);
   if (orderedMatch) {
     return {
       indent,
+      rawIndent,
       listType: 'ordered_list',
-      text: orderedMatch[1],
+      number: parseInt(orderedMatch[1], 10),
+      text: orderedMatch[2] ?? '',
+      ...(!orderedMatch[2] && !/\s$/.test(line) ? { bare: true } : {}),
     };
   }
 
@@ -327,6 +352,8 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
     if (/^(\*{3,}|-{3,}|_{3,})$/.test(trimmed)) {
       blocks.push({
         type: 'hr',
+        // Keep the author's marker (e.g. ___ or ***) so edits elsewhere don't rewrite this line.
+        content: trimmed,
         startLine: i + 1,
         endLine: i + 1,
       });
@@ -425,10 +452,14 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
         type: initialListLine.listType,
         items: [],
         startLine,
+        ...(initialListLine.number !== undefined && initialListLine.number !== 1 ? { start: initialListLine.number } : {}),
       };
       const firstItem: MarkdownListItem = {
         text: initialListLine.text,
         line: startLine,
+        indent: initialListLine.rawIndent,
+        depth: 0,
+        ...(initialListLine.bare ? { bare: true } : {}),
         ...(initialListLine.checked !== undefined ? { checked: initialListLine.checked } : {}),
       };
       rootBlock.items!.push(firstItem);
@@ -442,6 +473,7 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
       ];
 
       i++;
+      let pendingBlankLines = 0;
 
       while (i < lines.length) {
         const curLine = lines[i];
@@ -454,6 +486,7 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
             nextIdx++;
           }
           if (nextIdx < lines.length && matchListItem(lines[nextIdx])) {
+            pendingBlankLines = nextIdx - i;
             i = nextIdx;
             continue;
           }
@@ -467,8 +500,12 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
           const newItem: MarkdownListItem = {
             text: parsed.text,
             line: itemLine,
+            indent: parsed.rawIndent,
+            ...(pendingBlankLines > 0 ? { blankBefore: pendingBlankLines } : {}),
+            ...(parsed.bare ? { bare: true } : {}),
             ...(parsed.checked !== undefined ? { checked: parsed.checked } : {}),
           };
+          pendingBlankLines = 0;
 
           if (parsed.indent > stack[stack.length - 1].indent) {
             // Nested child list
@@ -477,11 +514,13 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
               type: parsed.listType,
               items: [newItem],
               startLine: itemLine,
+              ...(parsed.number !== undefined && parsed.number !== 1 ? { start: parsed.number } : {}),
             };
             if (!parentFrame.currentItem.children) {
               parentFrame.currentItem.children = [];
             }
             parentFrame.currentItem.children.push(subBlock);
+            newItem.depth = stack.length;
             stack.push({
               indent: parsed.indent,
               block: subBlock,
@@ -502,6 +541,7 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
               break;
             }
 
+            newItem.depth = stack.length - 1;
             if (topFrame.block.type === parsed.listType) {
               topFrame.block.items!.push(newItem);
               topFrame.currentItem = newItem;
@@ -516,6 +556,7 @@ export function parseMarkdownToBlocks(markdown: string): MarkdownBlock[] {
                   type: parsed.listType,
                   items: [newItem],
                   startLine: itemLine,
+                  ...(parsed.number !== undefined && parsed.number !== 1 ? { start: parsed.number } : {}),
                 };
                 if (!parentFrame.currentItem.children) {
                   parentFrame.currentItem.children = [];
@@ -809,7 +850,7 @@ export function renderList(block: MarkdownBlock, ctx: RenderContext): string {
           inlineHtml = `<ins class="diff-ins">${inlineHtml}</ins>`;
         }
         const disabledAttr = ctx.review ? 'disabled' : '';
-        return `<li class="task-item${checkedClass}${diffItemClass}${diffCheckboxClass}" data-checked="${item.checked ? 'true' : 'false'}"${oldCheckedAttr}><input type="checkbox" class="task-checkbox" ${checkedAttr} ${disabledAttr} contenteditable="false"><span class="task-content">${inlineHtml}</span>${childHtml}</li>`;
+        return `<li class="task-item${checkedClass}${diffItemClass}${diffCheckboxClass}" data-checked="${item.checked ? 'true' : 'false'}"${oldCheckedAttr}${listItemIndentAttrs(item)}><input type="checkbox" class="task-checkbox" ${checkedAttr} ${disabledAttr} contenteditable="false"><span class="task-content">${inlineHtml}</span>${childHtml}</li>`;
       });
       return `<ul class="${blockClass}" data-block-type="task_list">${itemHtmls.join('')}</ul>`;
     }
@@ -835,7 +876,7 @@ export function renderList(block: MarkdownBlock, ctx: RenderContext): string {
         } else if (item.diffType === 'added') {
           inlineHtml = `<ins class="diff-ins">${inlineHtml}</ins>`;
         }
-        return `<li class="list-item${diffItemClass}">${inlineHtml}${childHtml}</li>`;
+        return `<li class="list-item${diffItemClass}"${listItemIndentAttrs(item)}>${inlineHtml}${childHtml}</li>`;
       });
       return `<ul class="${blockClass}" data-block-type="unordered_list">${itemHtmls.join('')}</ul>`;
     }
@@ -862,9 +903,10 @@ export function renderList(block: MarkdownBlock, ctx: RenderContext): string {
         } else if (item.diffType === 'added') {
           inlineHtml = `<ins class="diff-ins">${inlineHtml}</ins>`;
         }
-        return `<li class="list-item${diffItemClass}"${valueAttr}>${inlineHtml}${childHtml}</li>`;
+        return `<li class="list-item${diffItemClass}"${valueAttr}${listItemIndentAttrs(item)}>${inlineHtml}${childHtml}</li>`;
       });
-      return `<ol class="${blockClass}" data-block-type="ordered_list">${itemHtmls.join('')}</ol>`;
+      const startAttr = block.start !== undefined && block.start !== 1 ? ` start="${block.start}"` : '';
+      return `<ol class="${blockClass}" data-block-type="ordered_list"${startAttr}>${itemHtmls.join('')}</ol>`;
     }
     default:
       return '';
@@ -914,14 +956,25 @@ export function renderTable(block: MarkdownBlock, ctx: RenderContext): string {
   return `<div class="editor-block-container widget-block${diffClass}" data-block-type="table" contenteditable="false">${deleteBtnHtml}${inner}</div>`;
 }
 
-export function renderHr(_block: MarkdownBlock, ctx: RenderContext): string {
+/** data-indent / data-depth attributes that let the serializer keep the author's indentation. */
+function listItemIndentAttrs(item: MarkdownListItem): string {
+  const blank =
+    (item.blankBefore ? ` data-blank-before="${item.blankBefore}"` : '') + (item.bare ? ' data-bare="true"' : '');
+  if (item.indent === undefined || item.depth === undefined) return blank;
+  if (item.depth === 0 && item.indent === '') return blank; // the serializer's default anyway
+  return ` data-indent="${item.indent.replace(/\t/g, '&#9;')}" data-depth="${item.depth}"${blank}`;
+}
+
+export function renderHr(block: MarkdownBlock, ctx: RenderContext): string {
   const diffType = ctx.diffContext?.diffType;
   let diffClass = '';
   if (diffType === 'added') diffClass = ' diff-block-added';
   else if (diffType === 'removed') diffClass = ' diff-block-removed';
   else if (diffType === 'modified') diffClass = ' diff-block-modified';
 
-  const inner = `<hr class="editor-block${diffClass}" data-block-type="hr">`;
+  const marker = block.content && /^(\*{3,}|-{3,}|_{3,})$/.test(block.content) ? block.content : '';
+  const markerAttr = marker ? ` data-marker="${marker}"` : '';
+  const inner = `<hr class="editor-block${diffClass}" data-block-type="hr"${markerAttr}>`;
   if (ctx.isNested) {
     return inner;
   }

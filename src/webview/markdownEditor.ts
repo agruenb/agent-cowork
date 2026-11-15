@@ -19,7 +19,7 @@ import { refreshAiReviewSummary, resetAiReviewNavigation, wireAiReview } from '.
 import { wireBlockFocus } from './blockFocus';
 import { wireBlockDelete } from './blockDelete';
 import { wireImageBlocks, applyPickedImage, updateImageBaseUri } from './imageBlocks';
-import { handleBlockKeyboardGuards, handleTaskCheckboxBackspace } from './keyboardGuards';
+import { handleBlockKeyboardGuards, handleBlockquoteBackspace, handleTaskCheckboxBackspace } from './keyboardGuards';
 import { wireAllTaskListControls } from './taskListInteractions';
 import { handleInlineCodeArrowKey, wireInlineCodeCaret } from './inlineCodeCaret';
 import { handleWidgetSelectionExtend } from './widgetSelection';
@@ -284,6 +284,19 @@ export function displayAiDiff(originalText: string, currentText: string): void {
 export function clearAiDiff(cleanText?: string): void {
   const canvas = getEditorCanvas();
   const panel = getAiEditsPanel();
+  const wasReviewMode = state.isReviewMode;
+
+  // The host sends clearAiDiff on every (re)activation of the editor, i.e. on every tab
+  // switch or first click into an inactive editor group. Outside of review mode it is a
+  // no-op unless the text really changed: re-rendering would rebuild the whole document
+  // and throw away the caret, scroll anchor and any not-yet-flushed local edit.
+  if (!wasReviewMode && state.isInitialized) {
+    const norm = (t: string) => t.replace(/\r\n/g, '\n');
+    const unchanged = cleanText === undefined || norm(cleanText) === norm(state.currentMarkdown);
+    if (unchanged || state.isCanvasDirty || state.isInternalChange) {
+      return;
+    }
+  }
 
   state.isReviewMode = false;
   state.aiOriginalText = '';
@@ -534,12 +547,19 @@ export function handleCanvasKeyDown(e: KeyboardEvent): void {
     return;
   }
 
-  if (handleBlockKeyboardGuards(e, canvas, () => emitCanvasEdit())) {
+  // Backspace / Delete handling adjacent to a task checkbox. Runs before the block boundary
+  // guards: removing a checkbox never merges into a neighbouring widget, so a task list that
+  // directly follows a table/code block must still be able to lose its checkbox.
+  if (handleTaskCheckboxBackspace(e, canvas, () => emitCanvasEdit(), wireTaskCheckboxes)) {
     return;
   }
 
-  // Backspace / Delete handling adjacent to a task checkbox
-  if (handleTaskCheckboxBackspace(e, canvas, () => emitCanvasEdit(), wireTaskCheckboxes)) {
+  // Backspace at the start of a quote: un-quote it instead of a silent no-op
+  if (handleBlockquoteBackspace(e, canvas, () => emitCanvasEdit())) {
+    return;
+  }
+
+  if (handleBlockKeyboardGuards(e, canvas, () => emitCanvasEdit())) {
     return;
   }
 
@@ -1623,6 +1643,8 @@ export function isWebviewDarkMode(): boolean {
 export function applyFilenameTint(filename: string): void {
   state.activeFilename = filename;
   persistWebviewState();
+  // Lets tooling (e.g. the real-VS Code e2e suite) tell editor frames apart.
+  document.documentElement.dataset.coworkFile = filename;
   const hue = getFilenameHue(filename);
   const isDark = isWebviewDarkMode();
   const shades = getWebviewTintShades(hue, isDark);

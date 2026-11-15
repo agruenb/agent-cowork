@@ -152,6 +152,23 @@ export function handleTaskCheckboxBackspace(
     const anchorEl =
       anchorNode.nodeType === 1 ? (anchorNode as HTMLElement) : anchorNode.parentElement;
     li = anchorEl?.closest('li') as HTMLElement | null;
+
+    // Caret resting directly on the list element (e.g. after clicking left of the first
+    // item's checkbox): resolve to the list item at/after the caret, positioned before it.
+    let caretBeforeItem = false;
+    if (!li && anchorEl && (anchorEl.tagName === 'UL' || anchorEl.tagName === 'OL') && anchorNode === anchorEl) {
+      const kids = Array.from(anchorEl.childNodes);
+      for (let i = sel.anchorOffset; i < kids.length; i++) {
+        const k = kids[i] as HTMLElement;
+        if (k.nodeType === 1 && k.tagName === 'LI') {
+          li = k;
+          caretBeforeItem = true;
+          break;
+        }
+        if (k.nodeType === 1 && !k.classList.contains('task-list-controls')) break;
+        if (k.nodeType === 3 && (k.textContent || '').trim()) break;
+      }
+    }
     if (!li || !editorCanvas.contains(li)) {
       return false;
     }
@@ -164,7 +181,9 @@ export function handleTaskCheckboxBackspace(
     contentSpan = li.querySelector(':scope > .task-content') as HTMLElement | null;
     const range = sel.getRangeAt(0);
 
-    if (e.key === 'Backspace') {
+    if (caretBeforeItem) {
+      isAdjacentToCheckbox = e.key === 'Backspace' || e.key === 'Delete';
+    } else if (e.key === 'Backspace') {
       if (contentSpan && (anchorNode === contentSpan || contentSpan.contains(anchorNode))) {
         try {
           const preRange = doc.createRange();
@@ -183,6 +202,18 @@ export function handleTaskCheckboxBackspace(
         const cbIndex = Array.prototype.indexOf.call(li.childNodes, cb);
         if (range.startOffset === cbIndex || range.startOffset === cbIndex + 1) {
           isAdjacentToCheckbox = true;
+        } else if (range.startOffset > cbIndex) {
+          // Caret after an empty content span (e.g. clicked right of an empty item):
+          // adjacent if nothing visible sits between checkbox and caret.
+          const between = Array.from(li.childNodes).slice(cbIndex + 1, range.startOffset);
+          const hasVisible = between.some((n) => {
+            if (n.nodeName === 'UL' || n.nodeName === 'OL') return true;
+            if (n.nodeType === 1 && (n as Element).querySelector('img')) return true;
+            return (n.textContent || '').replace(/[​ \s]+/g, '').length > 0;
+          });
+          if (!hasVisible) {
+            isAdjacentToCheckbox = true;
+          }
         }
       }
     } else if (e.key === 'Delete') {
@@ -333,6 +364,71 @@ export function handleTaskCheckboxBackspace(
   }
 
   wireTaskCheckboxes?.();
+  emitEdit();
+  return true;
+}
+
+/**
+ * Backspace at the very start of a quote turns the quote back into normal paragraphs
+ * (like removing a task checkbox). Quotes are editable islands inside a non-editable
+ * widget container, so the browser's native Backspace can never leave them and would
+ * otherwise be a silent no-op.
+ */
+export function handleBlockquoteBackspace(e: KeyboardEvent, editorCanvas: HTMLElement, emitEdit: () => void): boolean {
+  if (e.key !== 'Backspace' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) {
+    return false;
+  }
+  const doc = editorCanvas.ownerDocument || document;
+  const sel = doc.defaultView?.getSelection();
+  if (!sel || !sel.isCollapsed || sel.rangeCount === 0 || !sel.anchorNode) {
+    return false;
+  }
+  const anchorEl = sel.anchorNode.nodeType === 1 ? (sel.anchorNode as Element) : sel.anchorNode.parentElement;
+  const quote = anchorEl?.closest('blockquote') as HTMLElement | null;
+  if (!quote || !editorCanvas.contains(quote)) {
+    return false;
+  }
+  const container = quote.closest('.editor-block-container') as HTMLElement | null;
+  if (!container || container.parentElement !== editorCanvas) {
+    return false; // nested quotes (e.g. inside lists) keep their native behaviour
+  }
+  if (!isAtStartOfBlock(sel, quote)) {
+    return false;
+  }
+  const children = Array.from(quote.children) as HTMLElement[];
+  const isList = (c: HTMLElement) => c.tagName === 'UL' || c.tagName === 'OL';
+  if (children.length === 0 || children[0].tagName !== 'P' || children.some((c) => c.tagName !== 'P' && !isList(c))) {
+    return false; // quotes holding code blocks, tables, ... are left alone
+  }
+
+  e.preventDefault();
+  const paragraphs = children.map((child) => {
+    if (isList(child)) {
+      // A list inside the quote becomes a normal top-level list.
+      child.classList.add('editor-block');
+      return child;
+    }
+    const p = doc.createElement('p');
+    p.className = 'editor-block';
+    p.setAttribute('data-block-type', 'paragraph');
+    while (child.firstChild) {
+      p.appendChild(child.firstChild);
+    }
+    if (!p.firstChild) {
+      p.innerHTML = '<br>';
+    }
+    return p;
+  });
+  for (const p of paragraphs) {
+    editorCanvas.insertBefore(p, container);
+  }
+  container.remove();
+
+  const range = doc.createRange();
+  range.setStart(paragraphs[0], 0);
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
   emitEdit();
   return true;
 }

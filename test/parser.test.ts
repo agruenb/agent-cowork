@@ -171,7 +171,8 @@ describe('Markdown Parser - Nested Lists', () => {
   describe('HTML Generation (blocksToHtml & markdownToHtml)', () => {
     it('generates proper HTML hierarchy for nested lists', () => {
       const md = '- Parent\n  - Child';
-      const html = markdownToHtml(md);
+      // Indentation-preservation attributes are covered in realWorldRegressions.test.ts
+      const html = markdownToHtml(md).replace(/ data-(indent|depth)="[^"]*"/g, '');
 
       assert.ok(html.includes('<ul class="editor-block bullet-list" data-block-type="unordered_list">'));
       assert.ok(html.includes('<li class="list-item">Parent<ul class="bullet-list" data-block-type="unordered_list">'));
@@ -181,7 +182,8 @@ describe('Markdown Parser - Nested Lists', () => {
 
     it('generates proper HTML for nested task lists', () => {
       const md = '- [ ] Parent task\n  - [x] Child task';
-      const html = markdownToHtml(md);
+      // Indentation-preservation attributes are covered in realWorldRegressions.test.ts
+      const html = markdownToHtml(md).replace(/ data-(indent|depth)="[^"]*"/g, '');
 
       assert.ok(html.includes('<ul class="editor-block task-list" data-block-type="task_list">'));
       assert.ok(html.includes('<li class="task-item" data-checked="false">'));

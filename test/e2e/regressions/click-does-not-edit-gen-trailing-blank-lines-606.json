@@ -1,0 +1,47 @@
+{
+  "doc": "gen-trailing-blank-lines.md",
+  "content": "# Title\n\n- [ ] one\n- [ ] \n\n\n\n",
+  "seed": 606,
+  "invariant": "click-does-not-edit",
+  "message": "clicking line 4 changed the document",
+  "actions": [
+    {
+      "t": "click",
+      "pick": 0.346,
+      "where": "margin"
+    },
+    {
+      "t": "tabAway"
+    },
+    {
+      "t": "click",
+      "pick": 0.188,
+      "where": "margin"
+    },
+    {
+      "t": "key",
+      "key": "ArrowUp",
+      "times": 3
+    },
+    {
+      "t": "key",
+      "key": "Shift+Tab",
+      "times": 2
+    },
+    {
+      "t": "click",
+      "pick": 0.081,
+      "where": "start"
+    },
+    {
+      "t": "key",
+      "key": "Enter",
+      "times": 2
+    },
+    {
+      "t": "click",
+      "pick": 0.546,
+      "where": "margin"
+    }
+  ]
+}
