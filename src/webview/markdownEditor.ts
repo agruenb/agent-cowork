@@ -1704,6 +1704,56 @@ export function scrollToHeadingOrAnchor(hash: string): boolean {
   return false;
 }
 
+/**
+ * Makes sure the editor is actually showing its document after the panel (re)appears.
+ *
+ * The host sends `init` whenever the panel becomes visible. Until the caret-jump fix, that
+ * always rebuilt the whole document, and the rebuild doubled as the recovery for webviews
+ * that come up blank (all white) in secondary windows restored after a VS Code restart.
+ * The rebuild is now skipped when the text is unchanged (it threw away the caret), so this
+ * restores the recovery without touching the caret or scroll position:
+ *  1. if the DOM lost its content, re-render it;
+ *  2. otherwise force Chromium to repaint the frame (a one-frame opacity change), which
+ *     fixes frames that were rendered while their window was still hidden and never painted.
+ */
+export function ensureEditorPainted(): void {
+  if (state.isInitialized && !state.isReviewMode && !state.isCanvasDirty && !state.isInternalChange) {
+    const hasContent = state.currentMarkdown.trim().length > 0;
+    if (state.isRawMode) {
+      const textarea = getRawTextarea();
+      if (textarea && hasContent && textarea.value.trim().length === 0) {
+        textarea.value = state.currentMarkdown;
+        autoResizeRawTextarea();
+        updateRawLineNumbers();
+      }
+    } else {
+      const canvas = getEditorCanvas();
+      if (canvas && hasContent && canvas.childElementCount === 0) {
+        setContentFormatted(state.currentMarkdown);
+      }
+    }
+  }
+  forceRepaint();
+}
+
+let repaintPending = false;
+
+function forceRepaint(): void {
+  if (repaintPending || typeof requestAnimationFrame !== 'function') {
+    return;
+  }
+  repaintPending = true;
+  const root = document.documentElement;
+  // rAF does not run while the document is hidden, so this lands on the first visible frame.
+  requestAnimationFrame(() => {
+    root.style.opacity = '0.999';
+    requestAnimationFrame(() => {
+      root.style.opacity = '';
+      repaintPending = false;
+    });
+  });
+}
+
 export function handleWindowMessage(event: MessageEvent): void {
   const message = event.data;
   const textarea = getRawTextarea();
@@ -1778,6 +1828,7 @@ export function handleWindowMessage(event: MessageEvent): void {
         autoResizeRawTextarea();
         updateRawLineNumbers();
       }
+      ensureEditorPainted();
       break;
     }
     case 'treeViewVisibility': {
@@ -2284,6 +2335,14 @@ export function initMarkdownEditor(): void {
 
   // Signal ready to extension host
   vscode.postMessage({ type: 'ready' });
+
+  // A window restored after a restart may load this frame while still hidden; repaint once it shows.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      ensureEditorPainted();
+    }
+  });
+  ensureEditorPainted();
 
   dismissBtn?.addEventListener('click', () => {
     hideErrorBanner();
