@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { formatFileReference } from './utils/fileReference';
+import { buildCoworkQuery, formatFileReference } from './utils/fileReference';
 import { t } from './i18n';
 
-export { formatFileReference };
+export { buildCoworkQuery, formatFileReference };
 
 /**
  * Formats a file or folder reference for VS Code Chat prompt input from a vscode.Uri.
@@ -32,6 +32,20 @@ export interface CoworkChatOptions {
    * Optional 1-based end line of selection.
    */
   endLine?: number;
+  /**
+   * Optional natural-language context appended after the file reference, e.g.
+   * `In the diagram, regarding "Start" and "Review":` (pre-filled, not submitted).
+   */
+  prompt?: string;
+}
+
+/**
+ * Test seam: the e2e driver (AGENT_COWORK_E2E=1) reads the last chat pre-fill from here,
+ * because the chat input itself is owned by whichever agent extension is installed.
+ */
+function recordE2eQuery(query: string): void {
+  const hook = (globalThis as Record<string, unknown>).__agentCoworkE2E as { lastCoworkQuery?: string } | undefined;
+  if (hook) hook.lastCoworkQuery = query;
 }
 
 /**
@@ -56,6 +70,8 @@ export async function openCoworkChatWithFile(
     options?.startLine,
     options?.endLine
   );
+  const queryText = buildCoworkQuery(fileReference, options?.prompt);
+  recordE2eQuery(queryText);
   const availableCommands = new Set(await vscode.commands.getCommands(true));
 
   // 1. Only start a fresh new chat session if explicitly requested (e.g. from Markdown Editor)
@@ -114,8 +130,7 @@ export async function openCoworkChatWithFile(
         attachFiles: [uri],
         attachFileUris: [uri],
       };
-      const queryText = `${fileReference}\n`;
-      if (options?.startLine !== undefined || !itemAttached) {
+      if (options?.startLine !== undefined || options?.prompt || !itemAttached) {
         openOptions.query = queryText;
         openOptions.isPartialQuery = true;
       }
@@ -124,7 +139,7 @@ export async function openCoworkChatWithFile(
     } catch (err) {
       console.warn('workbench.action.chat.open with options failed, attempting string query:', err);
       try {
-        await vscode.commands.executeCommand('workbench.action.chat.open', `${fileReference}\n`);
+        await vscode.commands.executeCommand('workbench.action.chat.open', queryText);
         return;
       } catch (err2) {
         console.warn('workbench.action.chat.open with string failed:', err2);
@@ -136,7 +151,7 @@ export async function openCoworkChatWithFile(
   if (availableCommands.has('workbench.action.quickchat.open')) {
     try {
       await vscode.commands.executeCommand('workbench.action.quickchat.open', {
-        query: `${fileReference}\n`,
+        query: queryText,
       });
       return;
     } catch (err) {

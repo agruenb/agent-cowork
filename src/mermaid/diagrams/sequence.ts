@@ -118,7 +118,9 @@ export function parseSequence(code: string): SequenceData {
 
     // Message arrows: A->>+B: text, B-->>-A: text, etc.
     const msgMatch = line.match(
-      /^([a-zA-Z0-9_.-]+)\s*(->>|-->>|->|-->|-x|--x|-\)|--\))\s*([+-])?\s*([a-zA-Z0-9_.-]+)\s*:\s*(.*)$/
+      // Actor ids may contain single dashes (`api-gw`) but never end with one, otherwise
+      // `CISO-->>PMO` would be read as actor `CISO-` sending `->>`.
+      /^([a-zA-Z0-9_.]+(?:-[a-zA-Z0-9_.]+)*)\s*(->>|-->>|->|-->|-x|--x|-\)|--\))\s*([+-])?\s*([a-zA-Z0-9_.]+(?:-[a-zA-Z0-9_.]+)*)\s*:\s*(.*)$/
     );
     if (msgMatch) {
       const from = msgMatch[1];

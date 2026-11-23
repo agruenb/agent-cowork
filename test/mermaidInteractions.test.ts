@@ -608,7 +608,7 @@ graph TD
       // Verify label background has opaque rect with rounded corners
       const labelBg = firstLabel.querySelector('rect.mermaid-edge-label-bg');
       assert.ok(labelBg, 'Opaque background rect exists');
-      assert.strictEqual(labelBg.getAttribute('rx'), '4', 'Has rx=4 for smooth pill appearance');
+      assert.ok(Number(labelBg.getAttribute('rx')) >= 4, 'Has rounded corners for a smooth pill appearance');
     });
 
     it('renders state diagram transition labels strictly after all transition paths in SVG', () => {

@@ -746,7 +746,7 @@ export function renderCodeBlock(block: MarkdownBlock, ctx: RenderContext): strin
   const copySource = ctx.diffContext?.copySource ?? block.content ?? '';
   const copyBtnHtml = `<button type="button" class="code-copy-btn" title="${codeCopyTitle}" aria-label="${codeCopyTitle}" tabindex="-1" data-copy-source="${escapeHtml(copySource)}"><svg class="copy-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25v-7.5z"/><path fill-rule="evenodd" d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25v-7.5zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25h-7.5z"/></svg></button>`;
   const codeToggleTitle = effectiveLang === 'en' ? 'Show code' : 'Code anzeigen';
-  const toggleBtnHtml = `<button type="button" class="code-toggle-view-btn" data-view="diagram" title="${codeToggleTitle}" aria-label="${codeToggleTitle}" tabindex="-1"><svg class="code-toggle-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M4.72 3.22a.75.75 0 0 1 1.06 1.06L2.06 8l3.72 3.72a.75.75 0 1 1-1.06 1.06L.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25zm6.56 0a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L14.94 8l-3.72-3.72a.75.75 0 0 1 0-1.06z"/></svg></button>`;
+  const toggleBtnHtml = `<button type="button" class="code-toggle-view-btn" data-view="diagram" title="${codeToggleTitle}" aria-label="${codeToggleTitle}" tabindex="-1"><svg class="code-toggle-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M4.72 3.22a.75.75 0 0 1 1.06 1.06L2.06 8l3.72 3.72a.75.75 0 1 1-1.06 1.06L.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25zM11.28 3.22a.75.75 0 0 0-1.06 1.06L13.94 8l-3.72 3.72a.75.75 0 1 0 1.06 1.06l4.25-4.25a.75.75 0 0 0 0-1.06l-4.25-4.25z"/></svg></button>`;
 
   if (diffType === 'modified') {
     let oldLangAttr = '';
@@ -761,16 +761,23 @@ export function renderCodeBlock(block: MarkdownBlock, ctx: RenderContext): strin
     }
 
     if (isMermaid) {
-      const viewsControl = `<div class="mermaid-diff-views" role="group" aria-label="Mermaid view"><button type="button" class="btn-mermaid-view is-active" data-view="after">After</button><button type="button" class="btn-mermaid-view" data-view="before">Before</button><button type="button" class="btn-mermaid-view" data-view="code-diff">Code diff</button></div>`;
+      const en = effectiveLang === 'en';
+      const viewLabels: Record<string, string> = en
+        ? { after: 'After', before: 'Before', split: 'Side by side', 'code-diff': 'Code diff' }
+        : { after: 'Nachher', before: 'Vorher', split: 'Nebeneinander', 'code-diff': 'Code-Änderungen' };
+      const viewBtn = (view: string, active = false) =>
+        `<button type="button" class="btn-mermaid-view${active ? ' is-active' : ''}" data-view="${view}" tabindex="-1">${viewLabels[view]}</button>`;
+      const viewsControl = `<div class="mermaid-diff-views" role="group" aria-label="${en ? 'Diagram view' : 'Diagrammansicht'}">${viewBtn('after', true)}${viewBtn('before')}${viewBtn('split')}${viewBtn('code-diff')}</div>`;
+      const paneLabel = (view: string) => `<span class="mermaid-diff-pane-label" data-view="${view}" contenteditable="false">${viewLabels[view]}</span>`;
       const afterDiagram = renderMermaidPreviewHtml(block.content || '', effectiveLang);
       const beforeDiagram = renderMermaidPreviewHtml(ctx.diffContext?.oldContent || '', effectiveLang);
       const codeDiffContent = ctx.diffContext?.diffHtml || escapeHtml(block.content || '');
 
-      const previewAfter = `<div class="mermaid-preview mermaid-diff-after" contenteditable="false" data-scale="1" data-pan-x="0" data-pan-y="0">${afterDiagram}</div>`;
-      const previewBefore = `<div class="mermaid-preview mermaid-diff-before" style="display:none;" contenteditable="false" data-scale="1" data-pan-x="0" data-pan-y="0">${beforeDiagram}</div>`;
+      const previewAfter = `<div class="mermaid-preview mermaid-diff-after" contenteditable="false" data-scale="1" data-pan-x="0" data-pan-y="0">${paneLabel('after')}${afterDiagram}</div>`;
+      const previewBefore = `<div class="mermaid-preview mermaid-diff-before" style="display:none;" contenteditable="false" data-scale="1" data-pan-x="0" data-pan-y="0">${paneLabel('before')}${beforeDiagram}</div>`;
       const codeDiffView = `<div class="mermaid-diff-code" style="display:none;"><pre><code class="editor-code">${codeDiffContent}</code></pre></div>`;
 
-      const inner = `<div class="editor-block code-block-wrapper is-mermaid-block diff-block-modified" data-block-type="code_block" data-language="mermaid" data-view="diagram"${oldLangAttr}><div class="code-block-header">${viewsControl}${copyBtnHtml}</div>${previewAfter}${previewBefore}${codeDiffView}</div>`;
+      const inner = `<div class="editor-block code-block-wrapper is-mermaid-block diff-block-modified" data-block-type="code_block" data-language="mermaid" data-view="diagram"${oldLangAttr}><div class="code-block-header">${viewsControl}${copyBtnHtml}</div><div class="mermaid-diff-panes" contenteditable="false">${previewBefore}${previewAfter}</div>${codeDiffView}</div>`;
       return ctx.isNested ? inner : `<div class="editor-block-container widget-block" data-block-type="code_block" contenteditable="false">${inner}</div>`;
     }
 

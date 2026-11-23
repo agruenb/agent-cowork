@@ -3,16 +3,18 @@
  */
 
 import { KanbanData, KanbanColumn } from '../types';
-import { escapeXml } from '../svgUtils';
+import { escapeXml, mmAttrs, normalizeMatchLabel } from '../svgUtils';
 
-export function parseKanban(code: string): KanbanData {
+export function parseKanban(code: string, lineOffset = 0): KanbanData {
   const lines = code.split('\n');
   const columns: KanbanColumn[] = [];
   let currentColumn: KanbanColumn | null = null;
   let itemIdCounter = 1;
   let colIndent: number | null = null;
 
-  for (const rawLine of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const lineNo = i + 1 + lineOffset;
     if (!rawLine.trim() || rawLine.trim().startsWith('%%') || rawLine.trim().toLowerCase() === 'kanban') {
       continue;
     }
@@ -36,6 +38,8 @@ export function parseKanban(code: string): KanbanData {
         id: `col_${columns.length + 1}`,
         title,
         items: [],
+        srcLine: lineNo,
+        srcEndLine: lineNo,
       };
       columns.push(currentColumn);
     } else if (currentColumn) {
@@ -51,7 +55,10 @@ export function parseKanban(code: string): KanbanData {
       currentColumn.items.push({
         id: `item_${itemIdCounter++}`,
         label,
+        srcLine: lineNo,
+        srcEndLine: lineNo,
       });
+      currentColumn.srcEndLine = lineNo;
     }
   }
 
@@ -89,8 +96,21 @@ export function layoutKanban(data: KanbanData): {
     let cy = topMargin + 48;
 
     col.items.forEach((item) => {
+      const cardMeta = item.srcLine !== undefined
+        ? mmAttrs({
+            key: `node:${item.id}`,
+            kind: 'node',
+            role: 'card',
+            id: item.id,
+            label: item.label,
+            line: item.srcLine,
+            endLine: item.srcEndLine,
+            match: [`label:${normalizeMatchLabel(item.label)}`],
+            extra: { column: col.id },
+          })
+        : '';
       cardsSvg.push(`
-        <g class="mermaid-kanban-card">
+        <g class="mermaid-kanban-card"${cardMeta}>
           <rect x="${cx + 10}" y="${cy}" width="${colWidth - 20}" height="${cardHeight}" rx="5" ry="5" fill="var(--card-bg, #ffffff)" stroke="var(--card-border, #e2e8f0)" stroke-width="1.2" />
           <rect x="${cx + 10}" y="${cy}" width="3.5" height="${cardHeight}" rx="2" fill="#38bdf8" />
           <text x="${cx + 20}" y="${cy + 26}" font-size="12" font-weight="500" fill="var(--text, #0f172a)">${escapeXml(item.label)}</text>
@@ -99,8 +119,20 @@ export function layoutKanban(data: KanbanData): {
       cy += cardHeight + cardGap;
     });
 
+    const colMeta = col.srcLine !== undefined
+      ? mmAttrs({
+          key: `group:${col.id}`,
+          kind: 'group',
+          role: 'column',
+          id: col.id,
+          label: col.title,
+          line: col.srcLine,
+          endLine: col.srcEndLine,
+          match: [`label:${normalizeMatchLabel(col.title)}`],
+        })
+      : '';
     renderedCols.push(`
-      <g class="mermaid-kanban-col">
+      <g class="mermaid-kanban-col"${colMeta}>
         <rect x="${cx}" y="${topMargin}" width="${colWidth}" height="${columnH}" rx="8" ry="8" fill="rgba(100, 116, 139, 0.07)" stroke="var(--card-border, #cbd5e1)" stroke-width="1" />
         <text x="${cx + 12}" y="${topMargin + 26}" font-size="13" font-weight="700" fill="var(--text, #0f172a)">${escapeXml(col.title)}</text>
         <circle cx="${cx + colWidth - 22}" cy="${topMargin + 22}" r="9" fill="var(--card-border, #cbd5e1)" />

@@ -7,98 +7,273 @@ import {
   FlowchartNode,
   FlowchartEdge,
   FlowchartSubgraph,
+  MermaidNodeStyle,
   NodeShape,
 } from '../types';
 import {
-  measureTextLines,
   renderNodeShapeSvg,
   renderMultilineTextSvg,
   escapeXml,
-  estimateTextWidth,
-  generateCurvedPath,
+  mmAttrs,
+  applyShapeStyle,
+  normalizeMatchLabel,
+  wrapLabel,
+  contrastTextFor,
 } from '../svgUtils';
+import { layoutLayered, routedPath, selfLoopPath, LayoutShapeKind } from '../layout/layered';
+
+/** Result of parsing one node token such as `A[Label]:::warn`. */
+export interface ParsedNodeToken {
+  id: string;
+  label: string;
+  shape: NodeShape;
+  /** True when the token carried an explicit label/shape bracket. */
+  hasLabel: boolean;
+  classes: string[];
+}
+
+const NODE_ID = '[a-zA-Z0-9_.-]+';
+
+/**
+ * Strips one level of surrounding double quotes from a label (`A["Cost ($)"]`).
+ */
+function unquoteLabel(label: string): string {
+  const t = label.trim();
+  if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) return t.slice(1, -1);
+  return label;
+}
 
 /**
  * Parses node shape token from a string.
  */
-function parseNodeToken(token: string): { id: string; label: string; shape: NodeShape } | null {
-  const t = token.trim();
+export function parseNodeToken(token: string): ParsedNodeToken | null {
+  let t = token.trim();
   if (!t) return null;
 
-  // Stadium ([label])
-  let match = t.match(/^([a-zA-Z0-9_.-]+)\s*\(\[(.*?)\]\)$/);
-  if (match) return { id: match[1], label: match[2], shape: 'stadium' };
+  // Class shorthand suffix: A[Label]:::warn:::bold
+  const classes: string[] = [];
+  const classMatch = t.match(/((?::::[a-zA-Z0-9_-]+)+)$/);
+  if (classMatch) {
+    classes.push(...classMatch[1].split(':::').filter(Boolean));
+    t = t.slice(0, t.length - classMatch[1].length).trim();
+  }
 
-  // Subroutine [[label]]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[\[(.*?)\]\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'subroutine' };
+  const shapes: Array<[RegExp, NodeShape]> = [
+    [new RegExp(`^(${NODE_ID})\\s*\\(\\[(.*?)\\]\\)$`), 'stadium'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[\\[(.*?)\\]\\]$`), 'subroutine'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[\\((.*?)\\)\\]$`), 'cylinder'],
+    [new RegExp(`^(${NODE_ID})\\s*\\(\\((.*?)\\)\\)$`), 'circle'],
+    [new RegExp(`^(${NODE_ID})\\s*\\{\\{(.*?)\\}\\}$`), 'hexagon'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[\\/(.*?)\\\\\\]$`), 'trapezoid'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[\\\\(.*?)\\/\\]$`), 'trapezoid-inv'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[\\/(.*?)\\/\\]$`), 'parallelogram'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[\\\\(.*?)\\\\\\]$`), 'parallelogram-inv'],
+    [new RegExp(`^(${NODE_ID})\\s*>\\s*(.*?)\\]$`), 'flag'],
+    [new RegExp(`^(${NODE_ID})\\s*\\{(.*?)\\}$`), 'diamond'],
+    [new RegExp(`^(${NODE_ID})\\s*\\((.*?)\\)$`), 'rounded'],
+    [new RegExp(`^(${NODE_ID})\\s*\\[(.*?)\\]$`), 'rect'],
+  ];
 
-  // Cylinder [(label)]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[\((.*?)\)\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'cylinder' };
-
-  // Circle ((label))
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\(\((.*?)\)\)$/);
-  if (match) return { id: match[1], label: match[2], shape: 'circle' };
-
-  // Hexagon {{label}}
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\{\{(.*?)\}\}$/);
-  if (match) return { id: match[1], label: match[2], shape: 'hexagon' };
-
-  // Trapezoid [/label\]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[\/(.*?)\\\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'trapezoid' };
-
-  // Inverted Trapezoid [\label/]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[\\(.*?)\/\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'trapezoid-inv' };
-
-  // Parallelogram [/label/]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[\/(.*?)\/\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'parallelogram' };
-
-  // Parallelogram-inv [\label\]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[\\(.*?)\\\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'parallelogram-inv' };
-
-  // Asymmetric / Flag >label]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*>\s*(.*?)\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'flag' };
-
-  // Rhombus / Decision {label}
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\{(.*?)\}$/);
-  if (match) return { id: match[1], label: match[2], shape: 'diamond' };
-
-  // Rounded (label)
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\((.*?)\)$/);
-  if (match) return { id: match[1], label: match[2], shape: 'rounded' };
-
-  // Rect [label]
-  match = t.match(/^([a-zA-Z0-9_.-]+)\s*\[(.*?)\]$/);
-  if (match) return { id: match[1], label: match[2], shape: 'rect' };
+  for (const [re, shape] of shapes) {
+    const match = t.match(re);
+    if (match) {
+      return { id: match[1], label: unquoteLabel(match[2]), shape, hasLabel: true, classes };
+    }
+  }
 
   // Plain identifier
-  match = t.match(/^([a-zA-Z0-9_.-]+)$/);
-  if (match) return { id: match[1], label: match[1], shape: 'rounded' };
+  const plain = t.match(new RegExp(`^(${NODE_ID})$`));
+  if (plain) return { id: plain[1], label: plain[1], shape: 'rounded', hasLabel: false, classes };
 
   return null;
 }
 
+/** Bracket pairs used to write a node token for a given shape. */
+export const FLOWCHART_SHAPE_BRACKETS: Record<NodeShape, [string, string]> = {
+  rect: ['[', ']'],
+  rounded: ['(', ')'],
+  stadium: ['([', '])'],
+  subroutine: ['[[', ']]'],
+  cylinder: ['[(', ')]'],
+  circle: ['((', '))'],
+  flag: ['>', ']'],
+  diamond: ['{', '}'],
+  hexagon: ['{{', '}}'],
+  parallelogram: ['[/', '/]'],
+  'parallelogram-inv': ['[\\', '\\]'],
+  trapezoid: ['[/', '\\]'],
+  'trapezoid-inv': ['[\\', '/]'],
+};
+
+/**
+ * Formats a label so it is safe inside node brackets: labels with characters that
+ * would end the bracket or confuse the connector parser are wrapped in quotes.
+ */
+export function formatNodeLabel(label: string): string {
+  const clean = label.replace(/"/g, "'").replace(/\r?\n/g, ' ').trim();
+  if (/[()[\]{}|<>]|-->|---|==>|-\.-/.test(clean)) return `"${clean}"`;
+  return clean;
+}
+
+/** Writes a node token `id<open>label<close>:::classes`. */
+export function formatNodeToken(id: string, label: string, shape: NodeShape, classes: string[] = []): string {
+  const [open, close] = FLOWCHART_SHAPE_BRACKETS[shape] || FLOWCHART_SHAPE_BRACKETS.rect;
+  const suffix = classes.map((c) => `:::${c}`).join('');
+  return `${id}${open}${formatNodeLabel(label)}${close}${suffix}`;
+}
+
+/**
+ * Connector operators: -->, ---, -.->, -.-, ==>, ===, longer variants (`--->`), two-way
+ * arrows (`<-->`, `<-.->`, `<==>`), with optional `|label|` or inline `-- label -->`.
+ */
+const CONNECTOR_REGEX = /(<?-{2,}>\|.*?\||-{3,}\|.*?\||<?={2,}>\|.*?\||={3,}\|.*?\||<?-\.+->\|.*?\||--\s*[^-|>][^|]*?\s*-->|-\.\s*[^.|>][^|]*?\s*\.->|==\s*[^=|>][^|]*?\s*==>|<?-{2,}>|-{3,}|<?-\.+->|-\.+-|<?={2,}>|={3,})/g;
+
+export interface FlowchartLinePart {
+  text: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * Splits one flowchart statement into node segments and the connectors between them,
+ * keeping character offsets so edits can patch a single token in place.
+ */
+export function splitFlowchartStatement(line: string): {
+  segments: FlowchartLinePart[];
+  connectors: FlowchartLinePart[];
+} {
+  const connectors: FlowchartLinePart[] = [];
+  const re = new RegExp(CONNECTOR_REGEX.source, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line)) !== null) {
+    connectors.push({ text: match[0], start: match.index, end: match.index + match[0].length });
+  }
+  const segments: FlowchartLinePart[] = [];
+  let last = 0;
+  for (const conn of connectors) {
+    segments.push({ text: line.substring(last, conn.start), start: last, end: conn.start });
+    last = conn.end;
+  }
+  segments.push({ text: line.substring(last), start: last, end: line.length });
+  return { segments, connectors };
+}
+
+/**
+ * Parses the semantics of one connector token.
+ */
+export function parseConnector(rawConnText: string): {
+  linkType: 'solid' | 'dashed' | 'thick';
+  arrowType: 'arrow' | 'none';
+  label: string;
+  /** `<-->` style: arrowheads on both ends. */
+  bidirectional: boolean;
+} {
+  let linkType: 'solid' | 'dashed' | 'thick' = 'solid';
+  let arrowType: 'arrow' | 'none' = 'arrow';
+  let label = '';
+  const bidirectional = rawConnText.startsWith('<');
+  const connText = bidirectional ? rawConnText.slice(1) : rawConnText;
+
+  if (connText.startsWith('-.')) linkType = 'dashed';
+  if (connText.startsWith('==')) linkType = 'thick';
+
+  const base = connText.replace(/\|.*?\|/, '').trim();
+  if (!base.endsWith('>')) {
+    arrowType = 'none';
+  }
+
+  const pipeLabel = connText.match(/\|(.*?)\|/);
+  if (pipeLabel) {
+    label = pipeLabel[1].trim();
+  } else {
+    const inlineLabel = connText.match(/^(?:--|-\.|==)\s*(.*?)\s*(?:-->|\.->|==>)$/);
+    if (inlineLabel && inlineLabel[1]) {
+      label = inlineLabel[1].trim();
+    }
+  }
+  return { linkType, arrowType, label: unquoteLabel(label), bidirectional: bidirectional && arrowType === 'arrow' };
+}
+
+/**
+ * Parses a `fill:#fff,stroke:#333,color:#000` style declaration.
+ */
+export function parseStyleDecl(decl: string): MermaidNodeStyle {
+  const style: MermaidNodeStyle = {};
+  for (const part of decl.split(',')) {
+    const [rawKey, ...rest] = part.split(':');
+    const key = (rawKey || '').trim().toLowerCase();
+    const value = rest.join(':').trim().replace(/;$/, '');
+    if (!value || /[<>"]/.test(value)) continue;
+    if (key === 'fill') style.fill = value;
+    else if (key === 'stroke') style.stroke = value;
+    else if (key === 'color') style.color = value;
+    else if (key === 'stroke-width') style.strokeWidth = value;
+  }
+  return style;
+}
+
+/**
+ * Removes a trailing statement separator and inline `%%` comment from a statement.
+ */
+function cleanStatement(rawLine: string): string {
+  let line = rawLine.trim();
+  const commentIdx = line.indexOf('%%');
+  if (commentIdx > 0) line = line.slice(0, commentIdx).trim();
+  return line.replace(/;+\s*$/, '').trim();
+}
+
 /**
  * Parses flowchart/graph mermaid code.
+ * @param lineOffset number of lines that precede `code` in the original source
+ *   (so element `srcLine`s are relative to the untrimmed code block).
  */
-export function parseFlowchart(code: string): FlowchartGraph {
+export function parseFlowchart(code: string, lineOffset = 0): FlowchartGraph {
   const lines = code.split('\n');
   let direction: 'TD' | 'TB' | 'BT' | 'LR' | 'RL' = 'TD';
   const nodes = new Map<string, FlowchartNode>();
   const edges: FlowchartEdge[] = [];
   const subgraphs: FlowchartSubgraph[] = [];
+  const classDefs = new Map<string, MermaidNodeStyle>();
+  const directStyles = new Map<string, MermaidNodeStyle>();
+  const classAssignments = new Map<string, string[]>();
 
-  let currentSubgraph: FlowchartSubgraph | null = null;
+  const subgraphStack: FlowchartSubgraph[] = [];
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('%%')) continue;
+  const touchNode = (parsed: ParsedNodeToken, lineNo: number): FlowchartNode => {
+    const currentSubgraph = subgraphStack[subgraphStack.length - 1] || null;
+    let node = nodes.get(parsed.id);
+    if (!node) {
+      node = {
+        id: parsed.id,
+        label: parsed.label || parsed.id,
+        shape: parsed.shape,
+        subgraphId: currentSubgraph ? currentSubgraph.id : undefined,
+        srcLine: lineNo,
+        srcEndLine: lineNo,
+      };
+      if (parsed.hasLabel) node.defLine = lineNo;
+      nodes.set(parsed.id, node);
+    } else if (parsed.hasLabel) {
+      node.label = parsed.label || parsed.id;
+      node.shape = parsed.shape;
+      node.defLine = lineNo;
+    }
+    if (parsed.classes.length > 0) {
+      node.classes = [...(node.classes || []), ...parsed.classes];
+    }
+    if (currentSubgraph && !currentSubgraph.nodeIds.includes(node.id)) {
+      currentSubgraph.nodeIds.push(node.id);
+      node.subgraphId = currentSubgraph.id;
+    }
+    return node;
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const lineNo = i + 1 + lineOffset;
+    const trimmed = lines[i].trim();
+    if (!trimmed || trimmed.startsWith('%%')) continue;
+    const line = cleanStatement(lines[i]);
+    if (!line) continue;
 
     // Check header
     const headerMatch = line.match(/^(?:graph|flowchart)\s+(TD|TB|BT|LR|RL)/i);
@@ -106,140 +281,158 @@ export function parseFlowchart(code: string): FlowchartGraph {
       direction = headerMatch[1].toUpperCase() as 'TD' | 'TB' | 'BT' | 'LR' | 'RL';
       continue;
     }
+    if (/^(?:graph|flowchart)$/i.test(line)) continue;
+
+    // Statements that do not create nodes
+    const styleMatch = line.match(/^style\s+([a-zA-Z0-9_.-]+)\s+(.+)$/i);
+    if (styleMatch) {
+      directStyles.set(styleMatch[1], { ...(directStyles.get(styleMatch[1]) || {}), ...parseStyleDecl(styleMatch[2]) });
+      continue;
+    }
+    const classDefMatch = line.match(/^classDef\s+([a-zA-Z0-9_,-]+)\s+(.+)$/i);
+    if (classDefMatch) {
+      const style = parseStyleDecl(classDefMatch[2]);
+      for (const name of classDefMatch[1].split(',')) classDefs.set(name.trim(), style);
+      continue;
+    }
+    const classMatch = line.match(/^class\s+([a-zA-Z0-9_.,\s-]+?)\s+([a-zA-Z0-9_-]+)$/i);
+    if (classMatch) {
+      for (const id of classMatch[1].split(',')) {
+        const key = id.trim();
+        if (!key) continue;
+        classAssignments.set(key, [...(classAssignments.get(key) || []), classMatch[2]]);
+      }
+      continue;
+    }
+    if (/^(?:click|linkStyle|direction|accTitle|accDescr)\b/i.test(line)) continue;
 
     // Subgraph start
     const subMatch = line.match(/^subgraph\s+([a-zA-Z0-9_.-]+)?\s*\[?(.*?)\]?$/i);
-    if (subMatch && !line.startsWith('end')) {
+    if (subMatch) {
       const id = subMatch[1] || `sub_${subgraphs.length + 1}`;
-      const title = subMatch[2] || id;
-      currentSubgraph = {
+      const title = unquoteLabel(subMatch[2] || id);
+      const sub: FlowchartSubgraph = {
         id,
         title: title.replace(/^\[|\]$/g, ''),
         nodeIds: [],
+        srcLine: lineNo,
+        srcEndLine: lineNo,
       };
-      subgraphs.push(currentSubgraph);
+      subgraphs.push(sub);
+      subgraphStack.push(sub);
       continue;
     }
 
     // Subgraph end
     if (line === 'end') {
-      currentSubgraph = null;
+      const closed = subgraphStack.pop();
+      if (closed) closed.srcEndLine = lineNo;
       continue;
     }
 
-    // Parse connections or standalone nodes in line
-    // Look for connector operators: -->, ---, -.->, -.-, ==>, ===, with optional labels
-    // Pattern: NodeA (connector) NodeB (connector) NodeC...
-    const connRegex = /(-->\|.*?\||---\|.*?\||==>\|.*?\||--\s*.*?\s*-->|-\.\s*.*?\s*\.->|==\s*.*?\s*==>|-->|---|-.->|-.-|==>|===)/g;
-    const connectors: { index: number; text: string }[] = [];
-    let match: RegExpExecArray | null;
-
-    while ((match = connRegex.exec(line)) !== null) {
-      connectors.push({ index: match.index, text: match[0] });
-    }
+    const { segments, connectors } = splitFlowchartStatement(line);
 
     if (connectors.length > 0) {
-      // Split line into node segments by connectors
-      const nodeParts: string[] = [];
-      let lastIndex = 0;
-
-      for (const conn of connectors) {
-        nodeParts.push(line.substring(lastIndex, conn.index));
-        lastIndex = conn.index + conn.text.length;
-      }
-      nodeParts.push(line.substring(lastIndex));
-
-      // Process each node part and connect
-      const parsedPartNodes: FlowchartNode[] = [];
-      for (const part of nodeParts) {
-        const parsed = parseNodeToken(part);
-        if (parsed) {
-          let node = nodes.get(parsed.id);
-          if (!node) {
-            node = {
-              id: parsed.id,
-              label: parsed.label || parsed.id,
-              shape: parsed.shape,
-              subgraphId: currentSubgraph ? currentSubgraph.id : undefined,
-            };
-            nodes.set(parsed.id, node);
-          } else {
-            // Update label/shape if currently more specific
-            if (parsed.label && parsed.label !== parsed.id) node.label = parsed.label;
-            if (parsed.shape !== 'rounded') node.shape = parsed.shape;
-          }
-          if (currentSubgraph && !currentSubgraph.nodeIds.includes(node.id)) {
-            currentSubgraph.nodeIds.push(node.id);
-            node.subgraphId = currentSubgraph.id;
-          }
-          parsedPartNodes.push(node);
-        }
-      }
+      const parsedPartNodes: (FlowchartNode | null)[] = segments.map((seg) => {
+        const parsed = parseNodeToken(seg.text);
+        return parsed ? touchNode(parsed, lineNo) : null;
+      });
 
       // Add edges between consecutive nodes
-      for (let i = 0; i < connectors.length; i++) {
-        if (i < parsedPartNodes.length - 1) {
-          const fromNode = parsedPartNodes[i];
-          const toNode = parsedPartNodes[i + 1];
-          const connText = connectors[i].text;
-
-          let linkType: 'solid' | 'dashed' | 'thick' = 'solid';
-          let arrowType: 'arrow' | 'none' = 'arrow';
-          let label = '';
-
-          if (connText.includes('-.-')) linkType = 'dashed';
-          if (connText.includes('===')) linkType = 'thick';
-
-          if (connText === '---' || connText === '-.-' || connText === '===') {
-            arrowType = 'none';
-          }
-
-          // Extract label: -->|label| or -- label -->
-          const pipeLabel = connText.match(/\|(.*?)\|/);
-          if (pipeLabel) {
-            label = pipeLabel[1].trim();
-          } else {
-            const inlineLabel = connText.match(/(?:--|-\.|==)\s*(.*?)\s*(?:-->|\.->|==>)/);
-            if (inlineLabel && inlineLabel[1]) {
-              label = inlineLabel[1].trim();
-            }
-          }
-
-          edges.push({
-            from: fromNode.id,
-            to: toNode.id,
-            label: label || undefined,
-            linkType,
-            arrowType,
-          });
-        }
+      for (let c = 0; c < connectors.length; c++) {
+        const fromNode = parsedPartNodes[c];
+        const toNode = parsedPartNodes[c + 1];
+        if (!fromNode || !toNode) continue;
+        const { linkType, arrowType, label, bidirectional } = parseConnector(connectors[c].text);
+        edges.push({
+          from: fromNode.id,
+          to: toNode.id,
+          label: label || undefined,
+          linkType,
+          arrowType,
+          arrowStart: bidirectional || undefined,
+          srcLine: lineNo,
+          srcEndLine: lineNo,
+        });
       }
     } else {
       // Standalone node definition
       const parsed = parseNodeToken(line);
-      if (parsed) {
-        let node = nodes.get(parsed.id);
-        if (!node) {
-          node = {
-            id: parsed.id,
-            label: parsed.label || parsed.id,
-            shape: parsed.shape,
-            subgraphId: currentSubgraph ? currentSubgraph.id : undefined,
-          };
-          nodes.set(parsed.id, node);
-        }
-        if (currentSubgraph && !currentSubgraph.nodeIds.includes(node.id)) {
-          currentSubgraph.nodeIds.push(node.id);
-        }
-      }
+      if (parsed) touchNode(parsed, lineNo);
     }
   }
 
-  return { direction, nodes, edges, subgraphs };
+  // Unclosed subgraphs end at the last line
+  for (const sub of subgraphStack) sub.srcEndLine = lines.length + lineOffset;
+
+  // Resolve node styles: classDef "default" < class assignments < style statements
+  for (const node of nodes.values()) {
+    if (node.defLine !== undefined) {
+      node.srcLine = node.defLine;
+      node.srcEndLine = node.defLine;
+    }
+    const classes = [...(classAssignments.get(node.id) || []), ...(node.classes || [])];
+    node.classes = classes.length > 0 ? classes : undefined;
+    let style: MermaidNodeStyle = { ...(classDefs.get('default') || {}) };
+    for (const cls of classes) style = { ...style, ...(classDefs.get(cls) || {}) };
+    style = { ...style, ...(directStyles.get(node.id) || {}) };
+    if (Object.keys(style).length > 0) node.style = style;
+  }
+
+  return { direction, nodes, edges, subgraphs, classDefs };
+}
+
+/** Max width of a node label before it wraps onto the next line. */
+const NODE_TEXT_MAX = 200;
+const NODE_FONT = 13;
+const NODE_LINE_H = NODE_FONT * 1.35;
+const EDGE_TEXT_MAX = 160;
+const EDGE_FONT = 12;
+const EDGE_LINE_H = 15;
+
+/**
+ * Box size for a node so its (wrapped) text fits inside the visible outline of its shape.
+ */
+export function sizeFlowchartNode(shape: NodeShape, textW: number, textH: number): { width: number; height: number } {
+  const rectW = textW + 32;
+  const rectH = textH + 20;
+  switch (shape) {
+    case 'diamond': {
+      // Text box (tw x th) inscribed in the rhombus: (tw/2)/a + (th/2)/b <= 1.
+      const a = (textW / 2 + 8) / 0.6;
+      const b = (textH / 2 + 4) / 0.4;
+      return { width: Math.round(Math.max(a * 2, 80)), height: Math.round(Math.max(b * 2, 56)) };
+    }
+    case 'circle': {
+      const d = Math.round(Math.max(Math.hypot(textW, textH) + 20, 56));
+      return { width: d, height: d };
+    }
+    case 'stadium':
+      return { width: Math.max(rectW + textH, 80), height: Math.max(rectH, 40) };
+    case 'hexagon':
+      return { width: Math.max(rectW + 32, 90), height: Math.max(rectH, 44) };
+    case 'parallelogram':
+    case 'parallelogram-inv':
+    case 'trapezoid':
+    case 'trapezoid-inv':
+      return { width: Math.max(rectW + 32, 90), height: Math.max(rectH, 40) };
+    case 'cylinder':
+      return { width: Math.max(rectW, 70), height: Math.max(rectH + 16, 52) };
+    case 'subroutine':
+      return { width: Math.max(rectW + 16, 70), height: Math.max(rectH, 40) };
+    default:
+      return { width: Math.max(rectW, 64), height: Math.max(rectH, 40) };
+  }
+}
+
+function layoutShapeKind(shape: NodeShape): LayoutShapeKind {
+  if (shape === 'diamond') return 'diamond';
+  if (shape === 'circle') return 'circle';
+  return 'rect';
 }
 
 /**
- * Computes topological rank and coordinates for all nodes in the flowchart.
+ * Lays out the flowchart with the shared layered layout engine and renders it to SVG.
  */
 export function layoutFlowchart(graph: FlowchartGraph): {
   width: number;
@@ -252,244 +445,128 @@ export function layoutFlowchart(graph: FlowchartGraph): {
   if (nodeList.length === 0) {
     return { width: 100, height: 60, svgInner: '' };
   }
+  const horizontal = direction === 'LR' || direction === 'RL';
 
-  // 1. Measure all nodes
+  // 1. Measure nodes (wrapped text) and edge labels
+  const nodeLines = new Map<string, string[]>();
   for (const node of nodeList) {
-    const { width, height } = measureTextLines(node.label, 13);
-    node.width = width;
-    node.height = height;
+    const { lines, width } = wrapLabel(node.label, NODE_TEXT_MAX, NODE_FONT, 500);
+    nodeLines.set(node.id, lines);
+    const size = sizeFlowchartNode(node.shape, width, lines.length * NODE_LINE_H);
+    node.width = size.width;
+    node.height = size.height;
   }
+  const edgeLabels = edges.map((edge) =>
+    edge.label ? wrapLabel(edge.label, EDGE_TEXT_MAX, EDGE_FONT, 500) : undefined
+  );
 
-  // 2. Assign topological ranks using longest path
-  const inDegree = new Map<string, number>();
-  const adj = new Map<string, string[]>();
-
-  for (const node of nodeList) {
-    inDegree.set(node.id, 0);
-    adj.set(node.id, []);
-  }
-
-  for (const edge of edges) {
-    if (nodes.has(edge.from) && nodes.has(edge.to)) {
-      adj.get(edge.from)?.push(edge.to);
-      inDegree.set(edge.to, (inDegree.get(edge.to) || 0) + 1);
-    }
-  }
-
-  // Initialize roots (in-degree 0) with rank 0
-  const ranks = new Map<string, number>();
-  const queue: string[] = [];
-
-  for (const node of nodeList) {
-    if ((inDegree.get(node.id) || 0) === 0) {
-      ranks.set(node.id, 0);
-      queue.push(node.id);
-    }
-  }
-
-  // In case of cycles or disconnected components without 0 in-degree:
-  if (queue.length === 0 && nodeList.length > 0) {
-    ranks.set(nodeList[0].id, 0);
-    queue.push(nodeList[0].id);
-  }
-
-  let iterations = 0;
-  const maxIterations = nodeList.length * 3;
-
-  while (queue.length > 0 && iterations++ < maxIterations) {
-    const u = queue.shift()!;
-    const currentRank = ranks.get(u) || 0;
-
-    for (const v of adj.get(u) || []) {
-      const nextRank = currentRank + 1;
-      const prevRank = ranks.get(v);
-      if (prevRank === undefined || nextRank > prevRank) {
-        ranks.set(v, nextRank);
-        queue.push(v);
-      }
-    }
-  }
-
-  // Assign any remaining unranked nodes
-  for (const node of nodeList) {
-    if (!ranks.has(node.id)) {
-      ranks.set(node.id, 0);
-    }
-    node.rank = ranks.get(node.id) || 0;
-  }
-
-  // If direction is BT (bottom-to-top) or RL (right-to-left), invert ranks
-  const maxRank = Math.max(0, ...nodeList.map((n) => n.rank || 0));
-  if (direction === 'BT' || direction === 'RL') {
-    for (const node of nodeList) {
-      node.rank = maxRank - (node.rank || 0);
-    }
-  }
-
-  // 3. Group nodes by rank into layers
-  const layers: FlowchartNode[][] = [];
-  for (let r = 0; r <= maxRank; r++) {
-    layers[r] = [];
-  }
-  for (const node of nodeList) {
-    const r = Math.min(maxRank, Math.max(0, node.rank || 0));
-    layers[r].push(node);
-  }
-
-  // 4. Calculate coordinates based on direction
-  const isVertical = direction === 'TD' || direction === 'TB' || direction === 'BT';
-  const hasLabels = edges.some((e) => Boolean(e.label));
-  const colGap = hasLabels ? 48 : 34;
-  const rowGap = hasLabels ? 56 : 42;
-  const margin = 24;
-
-  let totalWidth = 0;
-  let totalHeight = 0;
-
-  if (isVertical) {
-    // Top-to-bottom layout
-    // Calculate layer widths
-    let maxLayerWidth = 0;
-    const layerWidths: number[] = [];
-    const layerHeights: number[] = [];
-
-    for (let r = 0; r <= maxRank; r++) {
-      const layer = layers[r] || [];
-      let w = 0;
-      let h = 0;
-      for (const node of layer) {
-        w += (node.width || 80) + colGap;
-        h = Math.max(h, node.height || 40);
-      }
-      w = Math.max(0, w - colGap);
-      layerWidths[r] = w;
-      layerHeights[r] = h;
-      if (w > maxLayerWidth) maxLayerWidth = w;
-    }
-
-    totalWidth = maxLayerWidth + margin * 2;
-
-    let currentY = margin;
-    for (let r = 0; r <= maxRank; r++) {
-      const layer = layers[r] || [];
-      const currentLayerW = layerWidths[r] || 0;
-      const startX = (totalWidth - currentLayerW) / 2;
-
-      let currentX = startX;
-      for (const node of layer) {
-        node.x = currentX;
-        node.y = currentY;
-        currentX += (node.width || 80) + colGap;
-      }
-
-      currentY += (layerHeights[r] || 40) + rowGap;
-    }
-
-    totalHeight = currentY - rowGap + margin;
-  } else {
-    // Left-to-right layout
-    let maxLayerHeight = 0;
-    const colWidths: number[] = [];
-    const colHeights: number[] = [];
-
-    for (let r = 0; r <= maxRank; r++) {
-      const layer = layers[r] || [];
-      let w = 0;
-      let h = 0;
-      for (const node of layer) {
-        w = Math.max(w, node.width || 80);
-        h += (node.height || 40) + rowGap;
-      }
-      h = Math.max(0, h - rowGap);
-      colWidths[r] = w;
-      colHeights[r] = h;
-      if (h > maxLayerHeight) maxLayerHeight = h;
-    }
-
-    totalHeight = maxLayerHeight + margin * 2;
-
-    let currentX = margin;
-    for (let r = 0; r <= maxRank; r++) {
-      const layer = layers[r] || [];
-      const currentColH = colHeights[r] || 0;
-      const startY = (totalHeight - currentColH) / 2;
-
-      let currentY = startY;
-      for (const node of layer) {
-        node.x = currentX;
-        node.y = currentY;
-        currentY += (node.height || 40) + rowGap;
-      }
-
-      currentX += (colWidths[r] || 80) + colGap;
-    }
-
-    totalWidth = currentX - colGap + margin;
-  }
-
-  // 5. Layout Subgraphs around their nodes
+  // 2. Subgraph tree: a subgraph's parent is the innermost subgraph whose source range
+  //    encloses it.
+  const subParent = new Map<string, string | undefined>();
   for (const sub of subgraphs) {
-    const subNodes = sub.nodeIds.map((id) => nodes.get(id)).filter(Boolean) as FlowchartNode[];
-    if (subNodes.length > 0) {
-      const minX = Math.min(...subNodes.map((n) => n.x || 0));
-      const minY = Math.min(...subNodes.map((n) => n.y || 0));
-      const maxX = Math.max(...subNodes.map((n) => (n.x || 0) + (n.width || 0)));
-      const maxY = Math.max(...subNodes.map((n) => (n.y || 0) + (n.height || 0)));
-
-      const pad = 16;
-      const topPad = 30; // space for subgraph title
-      sub.x = minX - pad;
-      sub.y = minY - topPad;
-      sub.width = maxX - minX + pad * 2;
-      sub.height = maxY - minY + pad + topPad;
+    let parent: FlowchartSubgraph | undefined;
+    for (const other of subgraphs) {
+      if (other === sub || other.srcLine === undefined || sub.srcLine === undefined) continue;
+      if (other.srcLine < sub.srcLine && (other.srcEndLine ?? Infinity) >= (sub.srcEndLine ?? sub.srcLine)) {
+        if (!parent || (other.srcLine ?? 0) > (parent.srcLine ?? 0)) parent = other;
+      }
     }
+    subParent.set(sub.id, parent?.id);
   }
 
-  // 6. Build SVG elements
+  // 3. Layout
+  const layout = layoutLayered(
+    nodeList.map((n) => ({
+      id: n.id,
+      width: n.width || 80,
+      height: n.height || 40,
+      cluster: n.subgraphId,
+      shape: layoutShapeKind(n.shape),
+    })),
+    edges.map((e, i) => ({
+      id: String(i),
+      from: e.from,
+      to: e.to,
+      labelWidth: edgeLabels[i] ? edgeLabels[i]!.width + 16 : undefined,
+      labelHeight: edgeLabels[i] ? edgeLabels[i]!.lines.length * EDGE_LINE_H + 8 : undefined,
+    })),
+    subgraphs.map((s) => ({ id: s.id, parent: subParent.get(s.id) })),
+    {
+      direction,
+      nodeSep: horizontal ? 28 : 36,
+      rankSep: horizontal ? 64 : 52,
+      clusterPad: 16,
+      clusterTitle: 26,
+      // Room for the "+" handle (14px out, 9px radius) on the outermost nodes
+      margin: 26,
+    }
+  );
+
+  for (const node of nodeList) {
+    const box = layout.nodes.get(node.id);
+    if (!box) continue;
+    node.x = box.x;
+    node.y = box.y;
+  }
+  for (const sub of subgraphs) {
+    const box = layout.clusters.get(sub.id);
+    if (!box) continue;
+    sub.x = box.x;
+    sub.y = box.y;
+    sub.width = box.width;
+    sub.height = box.height;
+  }
+
+  // 4. Build SVG elements
   const svgParts: string[] = [];
 
-  // Render Subgraphs
-  for (const sub of subgraphs) {
+  // Render Subgraphs (outer ones first so nested boxes paint on top)
+  const depth = (id: string): number => {
+    let d = 0;
+    let cur = subParent.get(id);
+    while (cur && d < 50) {
+      d++;
+      cur = subParent.get(cur);
+    }
+    return d;
+  };
+  for (const sub of [...subgraphs].sort((a, b) => depth(a.id) - depth(b.id))) {
     if (sub.x !== undefined && sub.y !== undefined && sub.width && sub.height) {
+      const subMeta = sub.srcLine !== undefined
+        ? mmAttrs({
+            key: `group:${sub.id}`,
+            kind: 'group',
+            role: 'subgraph',
+            id: sub.id,
+            label: sub.title,
+            line: sub.srcLine,
+            endLine: sub.srcEndLine,
+            match: [`id:${sub.id}`, `label:${normalizeMatchLabel(sub.title)}`],
+          })
+        : '';
       svgParts.push(`
-        <g class="mermaid-subgraph">
+        <g class="mermaid-subgraph"${subMeta}>
           <rect x="${sub.x}" y="${sub.y}" width="${sub.width}" height="${sub.height}" />
-          <text x="${sub.x + 12}" y="${sub.y + 18}">${escapeXml(sub.title)}</text>
+          <text x="${sub.x + 12}" y="${sub.y + 20}">${escapeXml(sub.title)}</text>
         </g>
       `);
     }
   }
 
-  // Render Edges and Edge Labels in distinct layers
-  // Collecting edge paths first and label badges second guarantees that all
-  // arrows, lines, and markers are drawn UNDER edge labels, never on top of them.
+  // Edges are collected before nodes and labels after them, so lines and markers are
+  // always under node shapes and label badges are always on top.
   const edgeSvgParts: string[] = [];
   const labelSvgParts: string[] = [];
 
-  for (const edge of edges) {
+  edges.forEach((edge, edgeIndex) => {
     const fromNode = nodes.get(edge.from);
     const toNode = nodes.get(edge.to);
-    if (!fromNode || !toNode) continue;
+    const route = layout.edges.get(String(edgeIndex));
+    if (!fromNode || !toNode || !route) return;
 
-    const fromW = fromNode.width || 80;
-    const fromH = fromNode.height || 40;
-    const toW = toNode.width || 80;
-    const toH = toNode.height || 40;
-
-    let p1: { x: number; y: number };
-    let p2: { x: number; y: number };
-
-    if (isVertical) {
-      // Source bottom center -> Target top center
-      p1 = { x: (fromNode.x || 0) + fromW / 2, y: (fromNode.y || 0) + fromH };
-      p2 = { x: (toNode.x || 0) + toW / 2, y: (toNode.y || 0) };
-    } else {
-      // Source right center -> Target left center
-      p1 = { x: (fromNode.x || 0) + fromW, y: (fromNode.y || 0) + fromH / 2 };
-      p2 = { x: (toNode.x || 0), y: (toNode.y || 0) + toH / 2 };
-    }
-
-    const pathData = generateCurvedPath(p1, p2, direction);
+    const pathData = route.selfLoop
+      ? selfLoopPath(route.points, horizontal)
+      : routedPath(route.points, horizontal);
     const classes = [
       'mermaid-edge',
       edge.linkType === 'dashed' ? 'is-dashed' : '',
@@ -498,24 +575,54 @@ export function layoutFlowchart(graph: FlowchartGraph): {
       .filter(Boolean)
       .join(' ');
 
-    const marker = edge.arrowType === 'arrow' ? 'marker-end="url(#mermaid-arrow)"' : '';
-    edgeSvgParts.push(`<path d="${pathData}" class="${classes}" ${marker} />`);
+    const marker = [
+      edge.arrowType === 'arrow' ? 'marker-end="url(#mermaid-arrow)"' : '',
+      edge.arrowStart ? 'marker-start="url(#mermaid-arrow)"' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const edgeMeta = edge.srcLine !== undefined
+      ? mmAttrs({
+          key: `edge:${edgeIndex}`,
+          kind: 'edge',
+          role: 'flow-edge',
+          id: `${edge.from}-->${edge.to}`,
+          label: edge.label || '',
+          line: edge.srcLine,
+          endLine: edge.srcEndLine,
+          from: edge.from,
+          to: edge.to,
+          fromLabel: fromNode.label,
+          toLabel: toNode.label,
+          match: [
+            `edgeid:${edge.from}->${edge.to}`,
+            `edge:${normalizeMatchLabel(fromNode.label)}->${normalizeMatchLabel(toNode.label)}`,
+          ],
+        })
+      : '';
+    if (edgeMeta) {
+      edgeSvgParts.push(
+        `<g class="mermaid-edge-group"${edgeMeta}><path d="${pathData}" class="mermaid-edge-hit" /><path d="${pathData}" class="${classes}" ${marker} /></g>`
+      );
+    } else {
+      edgeSvgParts.push(`<path d="${pathData}" class="${classes}" ${marker} />`);
+    }
 
-    // Edge label badge if present
-    if (edge.label) {
-      const midX = (p1.x + p2.x) / 2;
-      const midY = (p1.y + p2.y) / 2;
-      const labelW = estimateTextWidth(edge.label, 11) + 14;
-      const labelH = 20;
-
+    // Edge label badge, centered on the space the layout reserved for it
+    const label = edgeLabels[edgeIndex];
+    if (label && route.label) {
+      const { x: midX, y: midY } = route.label;
+      const labelW = label.width + 16;
+      const labelH = label.lines.length * EDGE_LINE_H + 8;
+      const labelKey = edgeMeta ? ` data-mm-key="edge:${edgeIndex}" data-mm-label-of="edge"` : '';
       labelSvgParts.push(`
-        <g class="mermaid-edge-label">
-          <rect class="mermaid-edge-label-bg" x="${midX - labelW / 2}" y="${midY - labelH / 2}" width="${labelW}" height="${labelH}" rx="4" />
-          <text x="${midX}" y="${midY}">${escapeXml(edge.label)}</text>
+        <g class="mermaid-edge-label"${labelKey}>
+          <rect class="mermaid-edge-label-bg" x="${midX - labelW / 2}" y="${midY - labelH / 2}" width="${labelW}" height="${labelH}" rx="${Math.min(10, labelH / 2)}" />
+          ${renderMultilineTextSvg(label.lines, midX, midY, EDGE_FONT)}
         </g>
       `);
     }
-  }
+  });
 
   // 1. Edge lines and arrows (rendered first)
   svgParts.push(...edgeSvgParts);
@@ -526,12 +633,31 @@ export function layoutFlowchart(graph: FlowchartGraph): {
     const y = node.y || 0;
     const w = node.width || 80;
     const h = node.height || 40;
-    const shapeSvg = renderNodeShapeSvg(node.shape, x, y, w, h);
-    const { lines } = measureTextLines(node.label, 13);
-    const textSvg = renderMultilineTextSvg(lines, x + w / 2, y + h / 2, 13);
+    const shapeSvg = applyShapeStyle(renderNodeShapeSvg(node.shape, x, y, w, h), node.style);
+    const lines = nodeLines.get(node.id) || [node.label];
+    const textCy = node.shape === 'cylinder' ? y + h / 2 + 5 : y + h / 2;
+    let textSvg = renderMultilineTextSvg(lines, x + w / 2, textCy, NODE_FONT);
+    // Explicit text color wins; otherwise pick a readable one for custom fills.
+    const textColor = node.style?.color || contrastTextFor(node.style?.fill);
+    if (textColor && !/[<>"]/.test(textColor)) {
+      textSvg = textSvg.replace('<text', `<text style="fill:${textColor}"`);
+    }
+    const nodeMeta = node.srcLine !== undefined
+      ? mmAttrs({
+          key: `node:${node.id}`,
+          kind: 'node',
+          role: 'flow-node',
+          id: node.id,
+          label: node.label,
+          line: node.srcLine,
+          endLine: node.srcEndLine,
+          match: [`id:${node.id}`, `label:${normalizeMatchLabel(node.label)}`],
+          extra: { shape: node.shape },
+        })
+      : '';
 
     svgParts.push(`
-      <g class="mermaid-node" id="node-${escapeXml(node.id)}">
+      <g class="mermaid-node" id="node-${escapeXml(node.id)}"${nodeMeta}>
         ${shapeSvg}
         ${textSvg}
       </g>
@@ -542,8 +668,8 @@ export function layoutFlowchart(graph: FlowchartGraph): {
   svgParts.push(...labelSvgParts);
 
   return {
-    width: Math.max(120, totalWidth),
-    height: Math.max(80, totalHeight),
+    width: Math.max(120, layout.width),
+    height: Math.max(80, layout.height),
     svgInner: svgParts.join('\n'),
   };
 }

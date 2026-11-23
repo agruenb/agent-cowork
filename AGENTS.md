@@ -25,3 +25,23 @@ This is a VS Code extension that simplifies the use of VS Code with AI Agents fo
 - **Build** (`npm run build` / `npm run compile` / `npm run dev`): `esbuild.js` bundles `src/webview/styles/index.css` directly into `dist/markdownEditor.css`.
 - In dev/watch mode (`npm run dev` / `npm run watch`), esbuild automatically watches all imported CSS files and triggers instant rebuilds on edit.
 - The webview loads `dist/markdownEditor.css` exclusively via `localResourceRoots`. No generated CSS files exist inside `src/`.
+## Diagram Rendering Quality (Mermaid)
+
+Strategy and roadmap: `docs/diagram-render-quality-strategy.md`.
+
+- **Colors**: only use the `--mm-*` tokens from `src/mermaid/theme.ts` inside diagram SVGs (the generic `--card-bg`/`--text` variables are re-pointed to them at the SVG root). Custom fills get readable text via `contrastTextFor`.
+- **Layout**: node-and-edge diagrams use the shared engine `src/mermaid/layout/layered.ts` (`layoutLayered` + `routedPath`). Labels and subgraph titles are layout input; never place them afterwards. Measure and wrap text with `wrapLabel` / `labelTextWidth`.
+- **Visual check**: `npx tsx scripts/mermaid-gallery.ts .gallery/after.html` then `npx tsx scripts/mermaid-gallery-shots.ts .gallery/after.html .gallery after` (`.gallery/` is gitignored) and look at the PNGs in light and dark.
+
+## Diagram Collaboration (Mermaid)
+
+Implements `docs/visual-collaboration-strategy.md`. No custom markup ever goes into the user's files.
+
+- **Source mapping**: `flowchart`, `mindmap` and `kanban` renderers tag SVG groups with `data-mm-key/kind/id/label/line/end-line/role/...` (helper `mmAttrs` in `src/mermaid/svgUtils.ts`). Lines are 1-based and relative to the untrimmed mermaid code; the webview adds the fence line (`data-start-line` of the block) to get absolute file lines. Other diagram types only get the header "Cowork" button (whole block).
+- **Point & Ask** (`src/webview/diagramInteractions.ts`): click / Shift-click / Shift-drag lasso selects; plain drag still pans. Selecting opens a compact edit panel (`.mm-chip`: icon tools, then "Cowork" at the right end; adding stays on the "+" handle; no close button, clicking anywhere closes it) inside the diagram viewport, centered above the selection (below it when there is no room); `positionChip`/`followChip` keep it glued to the selection while panning, zooming or when the header slides in. There is no selection bar between header and diagram. "Cowork" posts `{ type: 'cowork', startLine, endLine, prompt }`; `prompt` comes from `describeDiagramSelection` (`src/mermaid/selectionPrompt.ts`) and is appended to the `#file:` reference by `buildCoworkQuery`.
+- **Direct manipulation**: every gesture (rename, add via "+" handle, connect, shape, color via `style`, `%%` note, delete, drag to re-parent/move) is a minimal patch from `src/mermaid/sourceEdit.ts`, written into the block's `code.editor-code`, re-rendered, and emitted with `emitCanvasEdit()` + `flushPendingEdit()` so each gesture is one VS Code undo step.
+- **Notes**: a note is the block of `%%` comment lines directly above an element's statement (`findMermaidNote` / `setMermaidNote` in `src/mermaid/sourceEdit.ts`; `%%{...}%%` directives are not notes). It belongs to the nodes defined on that statement, or to the arrow when the statement only defines an arrow. Noted elements get a `.mm-note-badge` and `data-mm-note`; the note is shown and edited in a row of the edit panel (Enter/blur saves, empty removes, Escape discards).
+- **Quiet card**: in diagram view the block is a white outlined card; the header floats over the top edge, appears on hover/focus, and the diagram slides/scales below it (`fitDiagramChrome`, CSS in `mermaid.css`). Full screen shows only "Cowork" and restore, right-aligned.
+- **Header buttons**: every agent button is labelled "Cowork" (never translated, same chat icon as the toolbar). The maximize button (`setDiagramMaximized` in `src/webview/mermaidControls.ts`) floats the block over the editor, fits the diagram (`fitDiagramToPreview`) and restores the previous camera on Esc / button / backdrop click.
+- **Before / After review**: diff blocks render Before and After independently (`.mermaid-diff-panes`) with After / Before / Side by side / Code diff views and a shared pan/zoom camera; `src/webview/diagramDiff.ts` rings added / removed / renamed elements (matched by stable id or label).
+- **E2E seam**: with `AGENT_COWORK_E2E=1`, the last chat pre-fill is stored in `globalThis.__agentCoworkE2E.lastCoworkQuery`.

@@ -98,6 +98,9 @@ export function renderDiagram(
   }
 
   const diagramType = detectDiagramType(trimmed);
+  // Lines stripped by trim(): element source lines stay relative to the original code
+  const leading = code.match(/^\s*/)?.[0] || '';
+  const lineOffset = leading.split('\n').length - 1;
   if (diagramType === 'unknown') {
     return {
       svg: '',
@@ -131,7 +134,7 @@ export function renderDiagram(
         break;
 
       case 'mindmap':
-        layout = layoutMindmap(parseMindmap(trimmed));
+        layout = layoutMindmap(parseMindmap(trimmed, lineOffset));
         break;
 
       case 'quadrant':
@@ -151,7 +154,7 @@ export function renderDiagram(
         break;
 
       case 'kanban':
-        layout = layoutKanban(parseKanban(trimmed));
+        layout = layoutKanban(parseKanban(trimmed, lineOffset));
         break;
 
       case 'journey':
@@ -180,7 +183,7 @@ export function renderDiagram(
 
       case 'flowchart':
       default:
-        layout = layoutFlowchart(parseFlowchart(trimmed));
+        layout = layoutFlowchart(parseFlowchart(trimmed, lineOffset));
         break;
     }
 
@@ -188,10 +191,16 @@ export function renderDiagram(
     const defs = getStandardSvgDefs();
     const styles = getMermaidSvgStyles();
 
+    // Marker ids are document-global: scope them per diagram (deterministically, from the
+    // source) so a hidden or removed diagram never takes the arrowheads of others with it.
+    const scope = hashCode(trimmed);
+    const scopedDefs = defs.replace(/id="mermaid-([a-z-]+)"/g, `id="mermaid-$1-${scope}"`);
+    const scopedInner = svgInner.replace(/url\(#mermaid-([a-z-]+)\)/g, `url(#mermaid-$1-${scope})`);
+
     const svg = `<svg class="mermaid-svg mermaid-${diagramType}" viewBox="0 0 ${width} ${height}" width="100%" height="auto" style="max-width: ${Math.max(200, width)}px;" xmlns="http://www.w3.org/2000/svg">
   <style>${styles}</style>
-  ${defs}
-  ${svgInner}
+  ${scopedDefs}
+  ${scopedInner}
 </svg>`;
 
     return {
@@ -206,4 +215,14 @@ export function renderDiagram(
       diagramType,
     };
   }
+}
+
+/** Short deterministic hash (FNV-1a, base 36) used to scope SVG ids per diagram. */
+function hashCode(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
 }

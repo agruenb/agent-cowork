@@ -40,6 +40,7 @@ import {
   updateMermaidBlocks,
   updateMermaidLanguage,
 } from './mermaidControls';
+import { wireDiagramInteractions, updateDiagramInteractionsLanguage } from './diagramInteractions';
 import {
   state,
   showErrorBanner,
@@ -1600,6 +1601,7 @@ export function updateEditorLanguage(lang: WebviewLanguage): void {
 
     updateCodeCopyLanguage(document);
     updateMermaidLanguage(document);
+    updateDiagramInteractionsLanguage();
     updateFindWidgetLanguage();
 
     // Show cowork tree button
@@ -2649,6 +2651,7 @@ export function initMarkdownEditor(): void {
   // Initialize code copying and mermaid controls for code blocks
   wireCodeBlockCopy(canvas);
   wireMermaidControls(canvas);
+  wireDiagramInteractions(canvas);
   initInlineCodeCopy(canvas, (viewport || container) as HTMLElement);
 
   // Wire floating button to reopen closed Cowork tree view

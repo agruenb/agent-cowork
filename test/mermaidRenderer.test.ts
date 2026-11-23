@@ -108,7 +108,7 @@ describe('Custom Mermaid Renderer', () => {
       assert.ok(result.svg.includes('Is Valid?'));
       assert.ok(result.svg.includes('Proceed'));
       assert.ok(result.svg.includes('Database'));
-      assert.ok(result.svg.includes('marker-end="url(#mermaid-arrow)"'));
+      assert.match(result.svg, /marker-end="url\(#mermaid-arrow-[a-z0-9]+\)"/);
     });
 
     it('renders Left-to-Right (LR) flowchart', () => {
@@ -224,7 +224,7 @@ describe('Custom Mermaid Renderer', () => {
       assert.ok(result.svg.includes('Duck'));
       assert.ok(result.svg.includes('eat()'));
       assert.ok(result.svg.includes('swim()'));
-      assert.ok(result.svg.includes('marker-start="url(#mermaid-triangle)"'));
+      assert.match(result.svg, /marker-start="url\(#mermaid-triangle-[a-z0-9]+\)"/);
     });
   });
 

@@ -502,3 +502,121 @@ td.diff-col-removed {
 
 
 
+
+/* Before / After diagram review */
+.mermaid-diff-panes {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  background: var(--card-border, #e2e8f0);
+}
+
+.mermaid-diff-panes > .mermaid-preview {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.mermaid-diff-pane-label {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-family: var(--font-family);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+}
+
+.mermaid-diff-after .mermaid-diff-pane-label {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+}
+
+.mermaid-diff-before .mermaid-diff-pane-label {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+body.vscode-dark .mermaid-diff-after .mermaid-diff-pane-label {
+  color: #4ade80;
+}
+
+body.vscode-dark .mermaid-diff-before .mermaid-diff-pane-label {
+  color: #f87171;
+}
+
+.mermaid-diff-before .mermaid-viewport {
+  opacity: 0.92;
+}
+
+/* Best-effort element highlights */
+.mermaid-diff-panes .mm-diff-added[data-mm-kind='node'] > :is(rect, polygon, circle, ellipse, path),
+.mermaid-diff-panes .mm-diff-added[data-mm-kind='group'] > rect:first-child {
+  stroke: #22c55e !important;
+  stroke-width: 2.5px !important;
+}
+
+.mermaid-diff-panes .mm-diff-added[data-mm-kind='node'] {
+  filter: drop-shadow(0 0 5px rgba(34, 197, 94, 0.55));
+}
+
+.mermaid-diff-panes .mm-diff-removed[data-mm-kind='node'] > :is(rect, polygon, circle, ellipse, path),
+.mermaid-diff-panes .mm-diff-removed[data-mm-kind='group'] > rect:first-child {
+  stroke: #ef4444 !important;
+  stroke-width: 2.5px !important;
+  stroke-dasharray: 5 3;
+}
+
+.mermaid-diff-panes .mm-diff-removed[data-mm-kind='node'] {
+  filter: drop-shadow(0 0 5px rgba(239, 68, 68, 0.5));
+}
+
+.mermaid-diff-panes .mm-diff-changed[data-mm-kind='node'] > :is(rect, polygon, circle, ellipse, path) {
+  stroke: #f59e0b !important;
+  stroke-width: 2.5px !important;
+}
+
+.mermaid-diff-panes .mm-diff-added .mermaid-edge {
+  stroke: #22c55e !important;
+  stroke-width: 2.5px;
+}
+
+.mermaid-diff-panes .mm-diff-removed .mermaid-edge {
+  stroke: #ef4444 !important;
+  stroke-width: 2.5px;
+}
+
+.mermaid-diff-panes .mermaid-edge-label.mm-diff-added .mermaid-edge-label-bg {
+  stroke: #22c55e !important;
+}
+
+.mermaid-diff-panes .mermaid-edge-label.mm-diff-removed .mermaid-edge-label-bg {
+  stroke: #ef4444 !important;
+}
+
+.mermaid-diff-summary {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 8px;
+  margin-right: auto;
+  font-family: var(--mono-font, monospace);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mermaid-diff-views + .mermaid-diff-summary {
+  margin-left: 8px;
+}
+
+.mermaid-diff-views:has(+ .mermaid-diff-summary) {
+  margin-right: 0;
+}
+
+.mm-sum-added { color: #16a34a; }
+.mm-sum-changed { color: #d97706; }
+.mm-sum-removed { color: #dc2626; }

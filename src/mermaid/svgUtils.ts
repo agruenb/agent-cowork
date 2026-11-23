@@ -22,6 +22,140 @@ export function estimateTextWidth(text: string, fontSize = 13): number {
   return Math.max(30, Math.ceil(text.length * (fontSize * 0.62)));
 }
 
+// Relative advance widths (em) of a typical UI sans-serif; good enough to size boxes
+// without a DOM, and much closer than a flat per-character average.
+const NARROW = new Set("iljI.,:;'|!`".split(''));
+const SEMI = new Set('frt()[]{}/\\- "'.split(''));
+const WIDE = new Set('mwMW@%'.split(''));
+
+function charEm(ch: string): number {
+  if (NARROW.has(ch)) return 0.28;
+  if (SEMI.has(ch)) return 0.36;
+  if (WIDE.has(ch)) return 0.86;
+  if (ch >= 'A' && ch <= 'Z') return 0.68;
+  if (ch >= '0' && ch <= '9') return 0.58;
+  if (ch.charCodeAt(0) > 0x2e80) return 1.0; // CJK & friends
+  return 0.56;
+}
+
+let measureCtx: { font: string; measureText(t: string): { width: number } } | null | undefined;
+const measureCache = new Map<string, number>();
+
+/**
+ * Width of a single line of label text in px. Uses a canvas when one is available
+ * (webview) and a per-character width table otherwise (extension host, tests).
+ */
+export function labelTextWidth(text: string, fontSize = 13, weight = 500): number {
+  if (!text) return 0;
+  const key = `${weight}|${fontSize}|${text}`;
+  const cached = measureCache.get(key);
+  if (cached !== undefined) return cached;
+  if (measureCtx === undefined) {
+    measureCtx = null;
+    try {
+      if (typeof document !== 'undefined' && !/jsdom/i.test(globalThis.navigator?.userAgent || '')) {
+        measureCtx = (document.createElement('canvas').getContext('2d') as typeof measureCtx) || null;
+      }
+    } catch {
+      measureCtx = null;
+    }
+  }
+  let width: number;
+  if (measureCtx) {
+    measureCtx.font = `${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+    width = measureCtx.measureText(text).width;
+  } else {
+    let em = 0;
+    for (const ch of text) em += charEm(ch);
+    width = em * fontSize * (weight >= 600 ? 1.06 : weight >= 500 ? 1.03 : 1);
+  }
+  width = Math.ceil(width);
+  if (measureCache.size > 2000) measureCache.clear();
+  measureCache.set(key, width);
+  return width;
+}
+
+/**
+ * Splits a label into display lines: explicit `<br>`/newlines first, then greedy word
+ * wrapping so no line is wider than `maxWidth` (single long words are kept whole).
+ */
+export function wrapLabel(
+  text: string,
+  maxWidth: number,
+  fontSize = 13,
+  weight = 500
+): { lines: string[]; width: number } {
+  const explicit = (text || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length > 0);
+  const lines: string[] = [];
+  for (const raw of explicit) {
+    if (labelTextWidth(raw, fontSize, weight) <= maxWidth) {
+      lines.push(raw);
+      continue;
+    }
+    let cur = '';
+    for (const word of raw.split(' ')) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (cur && labelTextWidth(next, fontSize, weight) > maxWidth) {
+        lines.push(cur);
+        cur = word;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur) lines.push(cur);
+  }
+  if (lines.length === 0) lines.push('');
+  const width = Math.max(0, ...lines.map((l) => labelTextWidth(l, fontSize, weight)));
+  return { lines, width };
+}
+
+/**
+ * Picks a readable text color (dark or light) for a custom fill color, so user styles
+ * such as `fill:#fee2e2` stay legible in dark mode. Returns undefined for colors it
+ * cannot parse (CSS variables, gradients, unknown names).
+ */
+export function contrastTextFor(fill: string | undefined): string | undefined {
+  const rgb = parseCssColor(fill);
+  if (!rgb) return undefined;
+  const lum = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const L = 0.2126 * lum(rgb[0]) + 0.7152 * lum(rgb[1]) + 0.0722 * lum(rgb[2]);
+  // Pick whichever of slate-900 / slate-50 gives the higher contrast ratio.
+  const dark = (L + 0.05) / (0.0137 + 0.05);
+  const light = (0.9734 + 0.05) / (L + 0.05);
+  return dark >= light ? '#0f172a' : '#f8fafc';
+}
+
+const NAMED_COLORS: Record<string, [number, number, number]> = {
+  white: [255, 255, 255], black: [0, 0, 0], red: [255, 0, 0], green: [0, 128, 0], blue: [0, 0, 255],
+  yellow: [255, 255, 0], orange: [255, 165, 0], purple: [128, 0, 128], gray: [128, 128, 128], grey: [128, 128, 128],
+  pink: [255, 192, 203], lightblue: [173, 216, 230], lightgreen: [144, 238, 144], lightgray: [211, 211, 211],
+  lightgrey: [211, 211, 211], lightyellow: [255, 255, 224], darkblue: [0, 0, 139], darkgreen: [0, 100, 0],
+  darkred: [139, 0, 0], navy: [0, 0, 128], teal: [0, 128, 128], gold: [255, 215, 0], salmon: [250, 128, 114],
+  lavender: [230, 230, 250], beige: [245, 245, 220], cyan: [0, 255, 255], magenta: [255, 0, 255],
+};
+
+export function parseCssColor(value: string | undefined): [number, number, number] | undefined {
+  if (!value) return undefined;
+  const v = value.trim().toLowerCase();
+  let m = v.match(/^#([0-9a-f]{3,8})$/);
+  if (m) {
+    let hex = m[1];
+    if (hex.length === 3 || hex.length === 4) hex = hex.slice(0, 3).split('').map((c) => c + c).join('');
+    if (hex.length !== 6 && hex.length !== 8) return undefined;
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+  }
+  m = v.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return NAMED_COLORS[v];
+}
+
 /**
  * Splits text into lines and estimates multiline box dimensions.
  */
@@ -263,4 +397,82 @@ export function describeArc(
     end.x,
     end.y,
   ].join(' ');
+}
+
+/**
+ * Source-mapping metadata attached to a rendered diagram element.
+ * Rendered as `data-mm-*` attributes so the webview can map clicks on the SVG back to
+ * mermaid source lines (and from there to absolute lines in the markdown file).
+ */
+export interface MermaidElementMeta {
+  /** Unique key within one rendered diagram, e.g. `node:A`, `edge:3`, `group:sub1`. */
+  key: string;
+  kind: 'node' | 'edge' | 'group';
+  id: string;
+  label: string;
+  /** 1-based line inside the mermaid code. */
+  line?: number;
+  endLine?: number;
+  /** Finer-grained element role: `flow-node`, `subgraph`, `mindmap-node`, `column`, `card`, ... */
+  role?: string;
+  from?: string;
+  to?: string;
+  fromLabel?: string;
+  toLabel?: string;
+  /** Keys used to match the same element between two renders (Before / After review). */
+  match?: string[];
+  extra?: Record<string, string>;
+}
+
+/** Normalizes a label for cross-render matching (case/whitespace insensitive). */
+export function normalizeMatchLabel(label: string): string {
+  return (label || '').replace(/<br\s*\/?>/gi, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * Serializes element metadata into `data-mm-*` attributes (leading space included).
+ */
+export function mmAttrs(meta: MermaidElementMeta): string {
+  const attrs: string[] = [
+    `data-mm-key="${escapeXml(meta.key)}"`,
+    `data-mm-kind="${meta.kind}"`,
+    `data-mm-id="${escapeXml(meta.id)}"`,
+    `data-mm-label="${escapeXml(meta.label)}"`,
+  ];
+  if (meta.line !== undefined) attrs.push(`data-mm-line="${meta.line}"`);
+  if (meta.endLine !== undefined) attrs.push(`data-mm-end-line="${meta.endLine}"`);
+  if (meta.role) attrs.push(`data-mm-role="${escapeXml(meta.role)}"`);
+  if (meta.from !== undefined) attrs.push(`data-mm-from="${escapeXml(meta.from)}"`);
+  if (meta.to !== undefined) attrs.push(`data-mm-to="${escapeXml(meta.to)}"`);
+  if (meta.fromLabel !== undefined) attrs.push(`data-mm-from-label="${escapeXml(meta.fromLabel)}"`);
+  if (meta.toLabel !== undefined) attrs.push(`data-mm-to-label="${escapeXml(meta.toLabel)}"`);
+  if (meta.match && meta.match.length > 0) {
+    attrs.push(`data-mm-match="${escapeXml(meta.match.map((m) => encodeURIComponent(m)).join(' '))}"`);
+  }
+  if (meta.extra) {
+    for (const [k, v] of Object.entries(meta.extra)) {
+      attrs.push(`data-mm-${k}="${escapeXml(v)}"`);
+    }
+  }
+  return ' ' + attrs.join(' ');
+}
+
+/**
+ * Adds an inline style attribute (fill/stroke/stroke-width) to every shape element of a
+ * rendered node shape so per-node `style`/`classDef` colors win over the theme CSS.
+ */
+export function applyShapeStyle(
+  shapeSvg: string,
+  style?: { fill?: string; stroke?: string; strokeWidth?: string }
+): string {
+  if (!style || (!style.fill && !style.stroke && !style.strokeWidth)) return shapeSvg;
+  const decl = [
+    style.fill ? `fill:${style.fill}` : '',
+    style.stroke ? `stroke:${style.stroke}` : '',
+    style.strokeWidth ? `stroke-width:${style.strokeWidth}` : '',
+  ]
+    .filter(Boolean)
+    .join(';');
+  const safe = decl.replace(/"/g, '');
+  return shapeSvg.replace(/<(rect|path|polygon|circle|ellipse)\b/g, `<$1 style="${safe}"`);
 }

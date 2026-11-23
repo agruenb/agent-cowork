@@ -6,9 +6,54 @@
 
 import { renderMermaidPreviewHtml } from '../mermaid';
 import { getWebviewLanguage, tWebview } from './i18n';
+import { annotateDiagramDiff } from './diagramDiff';
+
+/**
+ * Lets the diagram interaction layer claim a pointer event before pan / zoom-reset handle it
+ * (e.g. clicking a node to select it, dragging a card, double-clicking to rename).
+ */
+type DiagramPointerGuard = (e: MouseEvent, preview: HTMLElement) => boolean;
+let diagramPointerGuard: DiagramPointerGuard | null = null;
+
+export function setDiagramPointerGuard(guard: DiagramPointerGuard | null): void {
+  diagramPointerGuard = guard;
+}
+
+/** Notified after a mermaid block preview is (re-)rendered or (re-)initialized. */
+let diagramRenderHook: ((wrapper: HTMLElement) => void) | null = null;
+
+export function setDiagramRenderHook(hook: ((wrapper: HTMLElement) => void) | null): void {
+  diagramRenderHook = hook;
+}
+
+/** Same speech-bubble glyph as the toolbar "Cowork" button (`#tb-i-chat`), inlined so it works anywhere. */
+export const COWORK_ICON_SVG = `<svg class="mermaid-ask-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.75a1.25 1.25 0 0 1 1.25-1.25h8.5a1.25 1.25 0 0 1 1.25 1.25v5.5A1.25 1.25 0 0 1 12.25 10.5H7.25L4.25 13v-2.5h-.5A1.25 1.25 0 0 1 2.5 9.25z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+
+/** Every agent button reads "Cowork" (never translated), matching the toolbar and selection buttons. */
+export const COWORK_BUTTON_LABEL = 'Cowork';
+
+const MAXIMIZE_ICON_SVG = `<svg class="mermaid-maximize-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>`;
+
+const RESTORE_ICON_SVG = `<svg class="mermaid-maximize-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 7H9V3M3 9h4v4M9 7l4.5-4.5M7 9l-4.5 4.5"/></svg>`;
+
+/** Localized labels of the Before / After review view switcher. */
+export function getDiagramDiffViewLabel(view: string): string {
+  switch (view) {
+    case 'after':
+      return tWebview('Nachher');
+    case 'before':
+      return tWebview('Vorher');
+    case 'split':
+      return tWebview('Nebeneinander');
+    case 'code-diff':
+      return tWebview('Code-Änderungen');
+    default:
+      return view;
+  }
+}
 
 export const CODE_VIEW_ICON_SVG = `<svg class="code-toggle-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
-  <path fill-rule="evenodd" d="M4.72 3.22a.75.75 0 0 1 1.06 1.06L2.06 8l3.72 3.72a.75.75 0 1 1-1.06 1.06L.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25zm6.56 0a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L14.94 8l-3.72-3.72a.75.75 0 0 1 0-1.06z"/>
+  <path fill-rule="evenodd" d="M4.72 3.22a.75.75 0 0 1 1.06 1.06L2.06 8l3.72 3.72a.75.75 0 1 1-1.06 1.06L.47 8.53a.75.75 0 0 1 0-1.06l4.25-4.25zM11.28 3.22a.75.75 0 0 0-1.06 1.06L13.94 8l-3.72 3.72a.75.75 0 1 0 1.06 1.06l4.25-4.25a.75.75 0 0 0 0-1.06l-4.25-4.25z"/>
 </svg>`;
 
 export const DIAGRAM_VIEW_ICON_SVG = `<svg class="diagram-toggle-icon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
@@ -39,6 +84,27 @@ export function applyDiagramTransform(
   const viewport = preview.querySelector<HTMLElement>('.mermaid-viewport');
   if (!viewport) return;
 
+  setPreviewTransform(preview, viewport, panX, panY, scale);
+
+  // Before / After review panes share one camera so flipping or comparing side by side
+  // always shows the same region of both diagrams.
+  if (preview.classList.contains('mermaid-diff-after') || preview.classList.contains('mermaid-diff-before')) {
+    const wrapper = preview.closest('.code-block-wrapper');
+    wrapper?.querySelectorAll<HTMLElement>('.mermaid-diff-after, .mermaid-diff-before').forEach((other) => {
+      if (other === preview) return;
+      const otherViewport = other.querySelector<HTMLElement>('.mermaid-viewport');
+      if (otherViewport) setPreviewTransform(other, otherViewport, panX, panY, scale);
+    });
+  }
+}
+
+function setPreviewTransform(
+  preview: HTMLElement,
+  viewport: HTMLElement,
+  panX: number,
+  panY: number,
+  scale: number
+): void {
   viewport.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
   preview.setAttribute('data-pan-x', panX.toString());
   preview.setAttribute('data-pan-y', panY.toString());
@@ -111,6 +177,7 @@ export function initPreviewPan(preview: HTMLElement): void {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest('.mermaid-zoom-toolbar')) return;
     if (preview.querySelector('.mermaid-error-card')) return;
+    if (diagramPointerGuard && diagramPointerGuard(e, preview)) return;
 
     e.preventDefault();
 
@@ -171,6 +238,7 @@ export function initPreviewPan(preview: HTMLElement): void {
   preview.addEventListener('dblclick', (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest('.mermaid-zoom-toolbar')) return;
     if (preview.querySelector('.mermaid-error-card')) return;
+    if (diagramPointerGuard && diagramPointerGuard(e, preview)) return;
 
     e.preventDefault();
     resetDiagramZoom(preview);
@@ -198,7 +266,10 @@ export function initPreviewPan(preview: HTMLElement): void {
 /**
  * Renders or updates the Mermaid diagram inside a code block wrapper.
  */
-export function renderMermaidInWrapper(wrapper: HTMLElement): void {
+export function renderMermaidInWrapper(
+  wrapper: HTMLElement,
+  options: { preserveTransform?: boolean } = {}
+): void {
   let preview = wrapper.querySelector<HTMLElement>('.mermaid-preview');
   if (!preview) {
     preview = wrapper.ownerDocument.createElement('div');
@@ -219,11 +290,219 @@ export function renderMermaidInWrapper(wrapper: HTMLElement): void {
   const codeText = codeEl ? (codeEl.textContent || '') : '';
   const lang = getWebviewLanguage();
 
+  const panX = parseFloat(preview.getAttribute('data-pan-x') || '0') || 0;
+  const panY = parseFloat(preview.getAttribute('data-pan-y') || '0') || 0;
+  const scale = parseFloat(preview.getAttribute('data-scale') || '1') || 1;
+
   preview.innerHTML = renderMermaidPreviewHtml(codeText, lang);
-  preview.setAttribute('data-pan-x', '0');
-  preview.setAttribute('data-pan-y', '0');
-  preview.setAttribute('data-scale', '1');
+  if (options.preserveTransform) {
+    applyDiagramTransform(preview, panX, panY, scale);
+  } else {
+    preview.setAttribute('data-pan-x', '0');
+    preview.setAttribute('data-pan-y', '0');
+    preview.setAttribute('data-scale', '1');
+  }
   initPreviewPan(preview);
+  diagramRenderHook?.(wrapper);
+}
+
+/**
+ * Ensures a mermaid block header has the "Cowork" button (whole-diagram reference).
+ */
+function ensureAskAgentButton(wrapper: HTMLElement, header: HTMLElement | null): void {
+  if (!header || header.querySelector('.mermaid-ask-btn')) return;
+  const btn = wrapper.ownerDocument.createElement('button');
+  btn.type = 'button';
+  btn.className = 'mermaid-ask-btn';
+  btn.tabIndex = -1;
+  const title = tWebview('Mit KI-Agent an diesem Diagramm zusammenarbeiten');
+  btn.title = title;
+  btn.setAttribute('aria-label', title);
+  btn.innerHTML = `<span class="mermaid-ask-label">${COWORK_BUTTON_LABEL}</span>${COWORK_ICON_SVG}`;
+  const anchor = header.querySelector('.code-toggle-view-btn') || header.querySelector('.code-copy-btn');
+  if (anchor) {
+    header.insertBefore(btn, anchor);
+  } else {
+    header.appendChild(btn);
+  }
+}
+
+function setMaximizeButtonState(btn: HTMLElement, maximized: boolean): void {
+  const title = maximized ? tWebview('Maximierte Ansicht verlassen (Esc)') : tWebview('Diagramm maximieren');
+  btn.title = title;
+  btn.setAttribute('aria-label', title);
+  btn.setAttribute('aria-pressed', maximized ? 'true' : 'false');
+  btn.innerHTML = maximized ? RESTORE_ICON_SVG : MAXIMIZE_ICON_SVG;
+}
+
+/**
+ * Ensures a mermaid block header has the maximize button, placed before the code toggle
+ * (or, in review blocks, at the end next to the view switcher).
+ */
+function ensureMaximizeButton(wrapper: HTMLElement, header: HTMLElement | null): void {
+  if (!header || header.querySelector('.mermaid-maximize-btn')) return;
+  const btn = wrapper.ownerDocument.createElement('button');
+  btn.type = 'button';
+  btn.className = 'mermaid-maximize-btn';
+  btn.tabIndex = -1;
+  setMaximizeButtonState(btn, wrapper.classList.contains('is-mm-maximized'));
+  const anchor = header.querySelector('.code-toggle-view-btn') || header.querySelector('.code-copy-btn');
+  if (anchor) {
+    header.insertBefore(btn, anchor);
+  } else {
+    header.appendChild(btn);
+  }
+}
+
+/** The previews whose camera is fitted when a block is maximized (both review panes share one). */
+function visiblePreviews(wrapper: HTMLElement): HTMLElement[] {
+  return Array.from(wrapper.querySelectorAll<HTMLElement>(':scope > .mermaid-preview, :scope > .mermaid-diff-panes > .mermaid-preview')).filter(
+    (p) => p.style.display !== 'none' && p.getBoundingClientRect().width > 0
+  );
+}
+
+/**
+ * Scales and centers a diagram so it fills its preview. Small diagrams are enlarged (up to
+ * 250%), large ones keep 100% because the SVG already shrinks to the available width.
+ */
+export function fitDiagramToPreview(preview: HTMLElement): void {
+  const svg = preview.querySelector<SVGSVGElement>('.mermaid-viewport svg');
+  const viewBox = svg?.getAttribute('viewBox')?.split(/[\s,]+/).map(Number);
+  if (!svg || !viewBox || viewBox.length !== 4 || !(viewBox[2] > 0) || !(viewBox[3] > 0)) return;
+  const win = preview.ownerDocument.defaultView;
+  const cs = win ? win.getComputedStyle(preview) : null;
+  const padX = cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 0;
+  const padY = cs ? parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) : 0;
+  const rect = preview.getBoundingClientRect();
+  const availW = rect.width - padX;
+  const availH = rect.height - padY;
+  if (availW <= 0 || availH <= 0) return;
+
+  // Size at 100%: the SVG is width:100% capped at its natural width, height follows the viewBox
+  const baseW = Math.min(viewBox[2], availW);
+  const baseH = (baseW * viewBox[3]) / viewBox[2];
+  const raw = Math.min(availW / baseW, availH / baseH);
+  // Leave some breathing room when enlarging; never shrink a diagram that already fits
+  const fit = raw > 1 ? Math.max(1, raw * 0.92) : raw;
+  const scale = Math.round(Math.min(2.5, Math.max(0.2, fit)) * 1000) / 1000;
+  applyDiagramTransform(preview, 0, 0, scale);
+}
+
+let maximizeBackdrop: HTMLElement | null = null;
+const wiredCanvases = new WeakSet<HTMLElement>();
+const maximizeKeyDocs = new WeakSet<Document>();
+
+/** The maximized mermaid block, if any. */
+export function getMaximizedDiagram(doc: Document = document): HTMLElement | null {
+  return doc.querySelector<HTMLElement>('.code-block-wrapper.is-mm-maximized');
+}
+
+/**
+ * Maximizes a mermaid block over the whole editor (or restores it). Maximizing fits the
+ * diagram to the larger area; restoring brings back the camera the block had before.
+ */
+export function setDiagramMaximized(wrapper: HTMLElement, maximized: boolean): void {
+  const doc = wrapper.ownerDocument;
+  if (wrapper.classList.contains('is-mm-maximized') === maximized) return;
+
+  if (maximized) {
+    const current = getMaximizedDiagram(doc);
+    if (current && current !== wrapper) setDiagramMaximized(current, false);
+
+    const previews = visiblePreviews(wrapper);
+    const camera = previews[0];
+    if (camera) {
+      wrapper.setAttribute(
+        'data-mm-restore-camera',
+        [camera.getAttribute('data-pan-x') || '0', camera.getAttribute('data-pan-y') || '0', camera.getAttribute('data-scale') || '1'].join(',')
+      );
+    }
+    // Hold the block's place so the document does not jump while it floats above it
+    const container = wrapper.parentElement;
+    if (container && !container.style.minHeight) {
+      container.style.minHeight = `${wrapper.getBoundingClientRect().height}px`;
+      container.setAttribute('data-mm-placeholder', 'true');
+    }
+    wrapper.classList.add('is-mm-maximized');
+    doc.body.classList.add('has-mm-maximized');
+
+    if (!maximizeBackdrop || !maximizeBackdrop.isConnected) {
+      maximizeBackdrop = doc.createElement('div');
+      maximizeBackdrop.className = 'mm-maximize-backdrop';
+      maximizeBackdrop.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const open = getMaximizedDiagram(doc);
+        if (open) setDiagramMaximized(open, false);
+      });
+      doc.body.appendChild(maximizeBackdrop);
+    }
+
+    // Fit after the class change has been laid out
+    visiblePreviews(wrapper).slice(0, 1).forEach((p) => fitDiagramToPreview(p));
+  } else {
+    wrapper.classList.remove('is-mm-maximized');
+    doc.body.classList.remove('has-mm-maximized');
+    const container = wrapper.parentElement;
+    if (container?.hasAttribute('data-mm-placeholder')) {
+      container.style.minHeight = '';
+      container.removeAttribute('data-mm-placeholder');
+    }
+    maximizeBackdrop?.remove();
+    maximizeBackdrop = null;
+
+    const saved = (wrapper.getAttribute('data-mm-restore-camera') || '').split(',').map(Number);
+    wrapper.removeAttribute('data-mm-restore-camera');
+    const camera = visiblePreviews(wrapper)[0];
+    if (camera && saved.length === 3 && saved.every(Number.isFinite)) {
+      applyDiagramTransform(camera, saved[0], saved[1], saved[2]);
+    }
+    wrapper.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  const btn = wrapper.querySelector<HTMLElement>('.code-block-header .mermaid-maximize-btn');
+  if (btn) setMaximizeButtonState(btn, maximized);
+}
+
+/**
+ * Measures the floating header of a rendered diagram and stores how far the diagram must
+ * slide (`--mm-chrome-h`) and shrink (`--mm-chrome-scale`) to sit fully below it while it
+ * is shown (see the quiet-card rules in mermaid.css).
+ */
+export function fitDiagramChrome(wrapper: HTMLElement): void {
+  const header = wrapper.querySelector<HTMLElement>(':scope > .code-block-header');
+  const preview = wrapper.querySelector<HTMLElement>(':scope > .mermaid-preview');
+  if (!header || !preview || preview.style.display === 'none') return;
+  const headerH = header.offsetHeight;
+  const chromeH = headerH;
+  const svg = preview.querySelector<SVGSVGElement>('.mermaid-viewport > svg');
+  const previewH = preview.clientHeight;
+  const svgH = svg ? svg.clientHeight || svg.getBoundingClientRect().height : 0;
+  // Leave 8px above and below the diagram in the space under the bars
+  const scale = svgH > 0 && previewH > 0 ? Math.max(0.3, Math.min(1, (previewH - chromeH - 16) / svgH)) : 1;
+  wrapper.style.setProperty('--mm-chrome-h', `${chromeH}px`);
+  wrapper.style.setProperty('--mm-chrome-scale', scale.toFixed(3));
+}
+
+const chromeObserved = new WeakSet<HTMLElement>();
+let chromeObserver: ResizeObserver | null = null;
+
+function observeDiagramChrome(wrapper: HTMLElement): void {
+  fitDiagramChrome(wrapper);
+  // Keyed by preview: a re-render replaces the preview element and needs a new observer
+  const preview = wrapper.querySelector<HTMLElement>(':scope > .mermaid-preview');
+  if (!preview || chromeObserved.has(preview)) return;
+  const win = wrapper.ownerDocument.defaultView as (Window & { ResizeObserver?: typeof ResizeObserver }) | null;
+  if (!win?.ResizeObserver) return;
+  if (!chromeObserver) {
+    chromeObserver = new win.ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const w = (entry.target as HTMLElement).closest<HTMLElement>('.code-block-wrapper');
+        if (w) fitDiagramChrome(w);
+      }
+    });
+  }
+  chromeObserved.add(preview);
+  chromeObserver.observe(preview);
 }
 
 /**
@@ -247,8 +526,13 @@ export function updateMermaidBlocks(root: HTMLElement): void {
         const previewBefore = wrapper.querySelector<HTMLElement>('.mermaid-diff-before');
         if (previewAfter) initPreviewPan(previewAfter);
         if (previewBefore) initPreviewPan(previewBefore);
+        annotateDiagramDiff(wrapper);
+        ensureMaximizeButton(wrapper, header);
         return;
       }
+
+      ensureAskAgentButton(wrapper, header);
+      ensureMaximizeButton(wrapper, header);
 
       // Ensure toggle button exists in header
       if (header) {
@@ -286,11 +570,19 @@ export function updateMermaidBlocks(root: HTMLElement): void {
         preview = wrapper.querySelector<HTMLElement>('.mermaid-preview');
       }
 
+      // Once per rendered preview (a re-render replaces the element): restores the selection
+      const renderedPreview = wrapper.querySelector<HTMLElement>(':scope > .mermaid-preview');
+      if (renderedPreview && !renderedPreview.hasAttribute('data-mm-hooked')) {
+        renderedPreview.setAttribute('data-mm-hooked', 'true');
+        diagramRenderHook?.(wrapper);
+      }
+
       if (currentView === 'diagram') {
         if (pre) pre.style.display = 'none';
         if (preview) {
           preview.style.display = 'flex';
           initPreviewPan(preview);
+          observeDiagramChrome(wrapper);
         }
       } else {
         if (pre) pre.style.display = 'block';
@@ -303,6 +595,9 @@ export function updateMermaidBlocks(root: HTMLElement): void {
 
       const toggleBtn = header?.querySelector('.code-toggle-view-btn');
       if (toggleBtn) toggleBtn.remove();
+      header?.querySelector('.mermaid-ask-btn')?.remove();
+      header?.querySelector('.mermaid-maximize-btn')?.remove();
+      if (wrapper.classList.contains('is-mm-maximized')) setDiagramMaximized(wrapper, false);
 
       const preview = wrapper.querySelector('.mermaid-preview');
       if (preview) preview.remove();
@@ -314,19 +609,69 @@ export function updateMermaidBlocks(root: HTMLElement): void {
 }
 
 /**
+ * Switches an AI-review diagram between After, Before, side-by-side and code diff.
+ */
+export function showDiagramDiffView(wrapper: HTMLElement, view: string): void {
+  const previewAfter = wrapper.querySelector<HTMLElement>('.mermaid-diff-after');
+  const previewBefore = wrapper.querySelector<HTMLElement>('.mermaid-diff-before');
+  const panes = wrapper.querySelector<HTMLElement>('.mermaid-diff-panes');
+  const codeDiff = wrapper.querySelector<HTMLElement>('.mermaid-diff-code');
+  const split = view === 'split';
+
+  wrapper.setAttribute('data-diff-view', view);
+  wrapper.classList.toggle('is-mm-split', split);
+  wrapper.querySelectorAll<HTMLElement>('.btn-mermaid-view').forEach((b) => {
+    b.classList.toggle('is-active', b.getAttribute('data-view') === view);
+  });
+
+  if (panes) panes.style.display = view === 'code-diff' ? 'none' : 'flex';
+  if (previewAfter) previewAfter.style.display = view === 'after' || split ? 'flex' : 'none';
+  if (previewBefore) previewBefore.style.display = view === 'before' || split ? 'flex' : 'none';
+  if (codeDiff) codeDiff.style.display = view === 'code-diff' ? 'block' : 'none';
+
+  if (previewAfter && previewAfter.style.display !== 'none') initPreviewPan(previewAfter);
+  if (previewBefore && previewBefore.style.display !== 'none') initPreviewPan(previewBefore);
+}
+
+/**
  * Wires click and input listeners for Mermaid code block controls.
  */
 export function wireMermaidControls(canvas: HTMLElement): void {
   updateMermaidBlocks(canvas);
+  if (wiredCanvases.has(canvas)) return;
+  wiredCanvases.add(canvas);
 
   // Prevent blur/selection disruption on mousedown
   canvas.addEventListener('mousedown', (e: MouseEvent) => {
-    const btn = (e.target as HTMLElement).closest('.code-toggle-view-btn, .mermaid-zoom-btn');
+    const btn = (e.target as HTMLElement).closest('.code-toggle-view-btn, .mermaid-zoom-btn, .btn-mermaid-view, .mermaid-ask-btn, .mermaid-maximize-btn, .mm-chip-btn, .mm-menu-item');
     if (btn && canvas.contains(btn)) {
       e.preventDefault();
       e.stopPropagation();
     }
   });
+
+  // Maximize / restore a diagram
+  canvas.addEventListener('click', (e: MouseEvent) => {
+    const maxBtn = (e.target as HTMLElement).closest<HTMLElement>('.mermaid-maximize-btn');
+    if (!maxBtn || !canvas.contains(maxBtn)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const wrapper = maxBtn.closest<HTMLElement>('.code-block-wrapper');
+    if (wrapper) setDiagramMaximized(wrapper, !wrapper.classList.contains('is-mm-maximized'));
+  });
+
+  // Escape leaves the maximized view (after inline editors, menus and selections had their turn)
+  if (!maximizeKeyDocs.has(canvas.ownerDocument)) {
+    maximizeKeyDocs.add(canvas.ownerDocument);
+    canvas.ownerDocument.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const open = getMaximizedDiagram(canvas.ownerDocument);
+      if (!open) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDiagramMaximized(open, false);
+    });
+  }
 
   // Mermaid diff segmented view buttons handler
   canvas.addEventListener('click', (e: MouseEvent) => {
@@ -345,16 +690,7 @@ export function wireMermaidControls(canvas: HTMLElement): void {
       diffBtn.classList.add('is-active');
 
       const view = diffBtn.getAttribute('data-view') || 'after';
-      const previewAfter = wrapper.querySelector<HTMLElement>('.mermaid-diff-after');
-      const previewBefore = wrapper.querySelector<HTMLElement>('.mermaid-diff-before');
-      const codeDiff = wrapper.querySelector<HTMLElement>('.mermaid-diff-code');
-
-      if (previewAfter) previewAfter.style.display = view === 'after' ? 'flex' : 'none';
-      if (previewBefore) previewBefore.style.display = view === 'before' ? 'flex' : 'none';
-      if (codeDiff) codeDiff.style.display = view === 'code-diff' ? 'block' : 'none';
-
-      if (view === 'after' && previewAfter) initPreviewPan(previewAfter);
-      if (view === 'before' && previewBefore) initPreviewPan(previewBefore);
+      showDiagramDiffView(wrapper, view);
       return;
     }
 
@@ -450,6 +786,24 @@ export function updateMermaidLanguage(root: Document | HTMLElement = document): 
     const title = tWebview('Verkleinern');
     btn.title = title;
     btn.setAttribute('aria-label', title);
+  });
+
+  root.querySelectorAll<HTMLElement>('.mermaid-ask-btn').forEach((btn) => {
+    const title = tWebview('Mit KI-Agent an diesem Diagramm zusammenarbeiten');
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+  });
+
+  root.querySelectorAll<HTMLElement>('.mermaid-maximize-btn').forEach((btn) => {
+    const wrapper = btn.closest<HTMLElement>('.code-block-wrapper');
+    setMaximizeButtonState(btn, Boolean(wrapper?.classList.contains('is-mm-maximized')));
+  });
+
+  root.querySelectorAll<HTMLElement>('.btn-mermaid-view').forEach((btn) => {
+    btn.textContent = getDiagramDiffViewLabel(btn.getAttribute('data-view') || '');
+  });
+  root.querySelectorAll<HTMLElement>('.mermaid-diff-pane-label').forEach((label) => {
+    label.textContent = getDiagramDiffViewLabel(label.getAttribute('data-view') || '');
   });
 
   const resetBtns = root.querySelectorAll<HTMLElement>('.mermaid-zoom-reset');

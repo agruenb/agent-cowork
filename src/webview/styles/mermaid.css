@@ -230,3 +230,579 @@ body.vscode-dark .mermaid-error-message {
 body.vscode-dark .mermaid-error-hint {
   color: #f87171;
 }
+
+/* -------------------------------------------------------------
+   Visual collaboration: select, ask agent, edit in place
+------------------------------------------------------------- */
+
+/* Whole-diagram "Cowork" button in the block header */
+.mermaid-ask-btn {
+  margin-left: auto;
+  margin-right: 4px;
+  height: 22px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  font-family: var(--font-family);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.mermaid-ask-btn:hover {
+  background-color: var(--card-bg, #ffffff);
+  border-color: var(--card-border, #cbd5e1);
+  color: var(--text, #0f172a);
+}
+
+.mermaid-ask-btn + .code-toggle-view-btn,
+.mermaid-ask-btn + .mermaid-maximize-btn,
+.mermaid-maximize-btn + .code-toggle-view-btn {
+  margin-left: 0;
+}
+
+/* Maximize / restore button (same look as the code toggle) */
+.mermaid-maximize-btn {
+  margin-left: auto;
+  margin-right: 4px;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.mermaid-maximize-btn:hover {
+  background-color: var(--card-bg, #ffffff);
+  border-color: var(--card-border, #cbd5e1);
+  color: var(--text, #0f172a);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.mermaid-maximize-btn[aria-pressed='true'] {
+  color: var(--primary, #0ea5e9);
+}
+
+/* Maximized diagram: fills the editor above a dimmed backdrop */
+.mm-maximize-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 940;
+  background: rgba(15, 23, 42, 0.38);
+}
+
+.code-block-wrapper.is-mm-maximized {
+  position: fixed;
+  inset: 14px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
+}
+
+.code-block-wrapper.is-mm-maximized > .code-block-header {
+  flex: 0 0 auto;
+}
+
+.code-block-wrapper.is-mm-maximized > .mermaid-preview,
+.code-block-wrapper.is-mm-maximized > .mermaid-diff-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.code-block-wrapper.is-mm-maximized > pre {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+}
+
+/* The block keeps its place in the document while it floats above it */
+.editor-block-container:has(> .code-block-wrapper.is-mm-maximized) > .block-delete-btn {
+  display: none !important;
+}
+
+/* Full screen: the header carries only "Cowork" and restore, pinned to the right */
+.code-block-wrapper.is-mm-maximized:not(.diff-block-modified) > .code-block-header {
+  justify-content: flex-end;
+  padding-right: 8px;
+}
+.code-block-wrapper.is-mm-maximized:not(.diff-block-modified) > .code-block-header > :not(.mermaid-ask-btn):not(.mermaid-maximize-btn) {
+  display: none !important;
+}
+.code-block-wrapper.is-mm-maximized:not(.diff-block-modified) > .code-block-header > .mermaid-ask-btn {
+  margin-left: auto;
+}
+.code-block-wrapper.is-mm-maximized:not(.diff-block-modified) > .code-block-header > .mermaid-maximize-btn {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/*
+ * Rendered diagram in the document: a quiet white card with just an outline, and the
+ * diagram gets the whole card. The header (language, Cowork, maximize, code, copy) floats
+ * over the top edge: hidden at rest, it slides in while the block is hovered or focused,
+ * and the diagram slides and scales down into the space below it. The card itself never
+ * changes height. `--mm-chrome-h` / `--mm-chrome-scale` are measured per block by
+ * `fitDiagramChrome`. Review (AI diff) and full-screen blocks keep their regular layout.
+ */
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) {
+  position: relative;
+  background-color: var(--bg, #ffffff);
+  border-color: var(--border-muted, #cbd5e1);
+}
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) > .mermaid-preview {
+  background-color: var(--bg, #ffffff);
+}
+/* Interactive diagrams keep enough height that the edit panel fits above any element */
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) > .mermaid-preview:has([data-mm-key]) {
+  min-height: 160px;
+}
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) > .code-block-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) > .mermaid-preview .mermaid-viewport > svg {
+  transform-origin: 50% 50%;
+  transition: transform 0.18s ease;
+}
+.editor-block-container:hover > .code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) > .code-block-header,
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized):is(:hover, :focus-within) > .code-block-header {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.editor-block-container:hover > .code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized) > .mermaid-preview .mermaid-viewport > svg,
+.code-block-wrapper.is-mermaid-block[data-view='diagram']:not(.diff-block-modified):not(.is-mm-maximized):is(:hover, :focus-within) > .mermaid-preview .mermaid-viewport > svg {
+  transform: translateY(calc(var(--mm-chrome-h, 0px) / 2)) scale(var(--mm-chrome-scale, 1));
+}
+
+/* Source-mapped elements are clickable (editable preview only, not the review panes) */
+.mermaid-preview:not(.mermaid-diff-after):not(.mermaid-diff-before) [data-mm-key] {
+  cursor: pointer;
+}
+
+.mermaid-preview:not(.mermaid-diff-after):not(.mermaid-diff-before) [data-mm-role='card'],
+.mermaid-preview:not(.mermaid-diff-after):not(.mermaid-diff-before) [data-mm-role='mindmap-node']:not([data-mm-root='true']) {
+  cursor: grab;
+}
+
+.mermaid-preview:not(.mermaid-diff-after):not(.mermaid-diff-before) > .mermaid-viewport [data-mm-kind='node']:not(.is-mm-selected):hover > :is(rect, polygon, circle, ellipse, path):first-child {
+  stroke: #38bdf8 !important;
+}
+
+/* Selection ring */
+.mermaid-preview .is-mm-selected[data-mm-kind='node'] > :is(rect, polygon, circle, ellipse, path),
+.mermaid-preview .is-mm-selected[data-mm-kind='group'] > rect:first-child {
+  stroke: #0ea5e9 !important;
+  stroke-width: 2.5px !important;
+}
+
+.mermaid-preview .is-mm-selected[data-mm-kind='node'],
+.mermaid-preview .is-mm-selected[data-mm-kind='group'] > rect:first-child {
+  filter: drop-shadow(0 0 4px rgba(14, 165, 233, 0.55));
+}
+
+.mermaid-preview .is-mm-selected .mermaid-edge {
+  stroke: #0ea5e9 !important;
+  stroke-width: 3px !important;
+}
+
+.mermaid-preview .mermaid-edge-label.is-mm-selected .mermaid-edge-label-bg {
+  stroke: #0ea5e9 !important;
+  stroke-width: 2px !important;
+}
+
+/* Drag and drop (mindmap re-parent, kanban move) */
+.mermaid-preview .is-mm-dragging {
+  opacity: 0.75;
+  pointer-events: none;
+  cursor: grabbing;
+}
+
+.mermaid-preview .is-mm-drop-target > rect:first-child,
+.mermaid-preview .is-mm-drop-target > :is(polygon, circle, ellipse, path):first-child {
+  stroke: #22c55e !important;
+  stroke-width: 3px !important;
+  stroke-dasharray: 5 3;
+}
+
+/* "+" handle on a selected node */
+.mermaid-preview .mm-handle {
+  cursor: crosshair;
+}
+
+.mermaid-preview .mm-handle circle {
+  fill: #0ea5e9;
+  stroke: #ffffff;
+  stroke-width: 2px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+  transition: r 0.1s ease;
+}
+
+.mermaid-preview .mm-handle:hover circle {
+  r: 11;
+}
+
+.mermaid-preview .mm-handle path {
+  stroke: #ffffff;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.mermaid-preview .mm-connect-line {
+  stroke: #0ea5e9;
+  stroke-width: 2px;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
+}
+
+/* Lasso */
+.mm-lasso {
+  position: absolute;
+  z-index: 6;
+  border: 1px dashed #0ea5e9;
+  background: rgba(14, 165, 233, 0.08);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+/* Edit panel: floats inside the diagram right above (or below) the selected elements and
+   follows them while panning, zooming or when the header slides in (see positionChip) */
+.mm-chip {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--border-muted, #cbd5e1);
+  border-radius: 9px;
+  background: var(--input-bg, #ffffff);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.1);
+  font-family: var(--font-family);
+  font-size: 12px;
+  cursor: default;
+  user-select: none;
+  animation: mm-chip-in 0.14s ease-out;
+}
+
+@keyframes mm-chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.mm-chip[data-placement='below'] {
+  animation-name: mm-chip-in-below;
+}
+
+@keyframes mm-chip-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.mm-chip > * {
+  flex-shrink: 0;
+}
+
+.mm-chip-count {
+  padding: 0 8px 0 6px;
+  color: var(--text-muted, #64748b);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mm-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text, #0f172a);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mm-chip-btn:hover {
+  background: var(--bg-hover, rgba(15, 23, 42, 0.06));
+}
+
+.mm-chip-btn.is-icon {
+  gap: 1px;
+  min-width: 26px;
+  padding: 0 5px;
+  justify-content: center;
+  color: var(--text-muted, #475569);
+}
+
+.mm-chip-btn.is-icon:hover {
+  color: var(--text, #0f172a);
+}
+
+.mm-chip-caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.mm-chip-primary {
+  background: #0f172a;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.mm-chip-primary:hover {
+  background: #1e293b;
+}
+
+.mm-chip-btn.mm-chip-danger:hover {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.mm-chip-close {
+  width: 24px;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-muted, #64748b);
+  font-size: 15px;
+}
+
+.mm-chip-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--card-border, #cbd5e1);
+}
+
+.mm-menu {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--card-border, #e2e8f0);
+}
+
+.mm-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text, #0f172a);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mm-menu-item:hover {
+  background: var(--bg-hover, rgba(15, 23, 42, 0.06));
+}
+
+.mm-color-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid;
+  flex-shrink: 0;
+}
+
+.mm-color-swatch.is-none {
+  border-color: var(--card-border, #cbd5e1);
+  background: linear-gradient(135deg, transparent 45%, #ef4444 45%, #ef4444 55%, transparent 55%);
+}
+
+.mm-shape-swatch {
+  width: 16px;
+  height: 11px;
+  border: 1.5px solid var(--text-muted, #64748b);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.mm-shape-rect { border-radius: 1px; }
+.mm-shape-rounded { border-radius: 3px; }
+.mm-shape-stadium { border-radius: 6px; }
+.mm-shape-circle { width: 12px; height: 12px; border-radius: 50%; }
+.mm-shape-diamond { width: 10px; height: 10px; transform: rotate(45deg); margin: 0 3px; }
+.mm-shape-hexagon { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); background: var(--text-muted, #64748b); }
+.mm-shape-cylinder { border-radius: 50% / 25%; }
+.mm-shape-parallelogram { transform: skewX(-18deg); }
+
+/* Inline rename / note input */
+.mm-inline-editor {
+  position: absolute;
+  z-index: 9;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 2px solid #0ea5e9;
+  background: var(--card-bg, #ffffff);
+  color: var(--text, #0f172a);
+  font-family: var(--font-family);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  outline: none;
+  box-sizing: border-box;
+}
+
+.mm-inline-editor.is-note {
+  text-align: left;
+  font-family: var(--mono-font, monospace);
+  font-size: 12px;
+}
+
+body.vscode-dark .mm-chip {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+body.vscode-dark .mm-menu {
+  border-color: #334155;
+}
+
+body.vscode-dark .mm-chip-btn,
+body.vscode-dark .mm-menu-item {
+  color: #e2e8f0;
+}
+
+body.vscode-dark .mm-chip-btn:hover,
+body.vscode-dark .mm-menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.vscode-dark .mm-chip-primary {
+  background: #38bdf8;
+  color: #0f172a;
+}
+
+body.vscode-dark .mm-chip-primary:hover {
+  background: #7dd3fc;
+}
+
+body.vscode-dark .mm-inline-editor {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+body.vscode-dark .mermaid-ask-btn:hover,
+body.vscode-dark .mermaid-maximize-btn:hover {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+.mermaid-preview:focus {
+  outline: none;
+}
+
+/* Notes: elements with a `%%` comment above their statement carry a note badge */
+.mermaid-preview .mm-note-badge rect {
+  fill: #fef3c7;
+  stroke: #f59e0b;
+  stroke-width: 1;
+}
+.mermaid-preview .mm-note-badge path {
+  fill: none;
+  stroke: #b45309;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+body.vscode-dark .mermaid-preview .mm-note-badge rect {
+  fill: #451a03;
+  stroke: #d97706;
+}
+body.vscode-dark .mermaid-preview .mm-note-badge path {
+  stroke: #fcd34d;
+}
+
+/* Note row of the edit panel */
+.mm-chip-note {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 4px 2px 0 6px;
+  border-top: 1px solid var(--card-border, #e2e8f0);
+  color: #b45309;
+}
+.mm-chip-note-input {
+  flex: 1;
+  min-width: 180px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: #fffbeb;
+  color: var(--text, #0f172a);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.mm-chip-note-input:focus {
+  border-color: #f59e0b;
+  background: var(--input-bg, #ffffff);
+}
+.mm-chip-btn.is-active {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+}
+body.vscode-dark .mm-chip-note {
+  color: #fcd34d;
+  border-color: #334155;
+}
+body.vscode-dark .mm-chip-note-input {
+  background: rgba(245, 158, 11, 0.1);
+  color: #f1f5f9;
+}
+body.vscode-dark .mm-chip-note-input:focus {
+  background: #0f172a;
+}
+body.vscode-dark .mm-chip-btn.is-active {
+  color: #fcd34d;
+}

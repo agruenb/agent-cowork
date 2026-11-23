@@ -27,3 +27,12 @@ export function formatFileReference(
   return `${prefix}${quoted}${lineSuffix}`;
 }
 
+
+/**
+ * Builds the text pre-filled into the chat input: the file reference, optionally followed
+ * by a natural-language prompt prefix the user can complete (never submitted for them).
+ */
+export function buildCoworkQuery(fileReference: string, prompt?: string): string {
+  const clean = (prompt || '').replace(/\s+/g, ' ').trim();
+  return clean ? `${fileReference} ${clean} ` : `${fileReference}\n`;
+}

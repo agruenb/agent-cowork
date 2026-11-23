@@ -8,6 +8,8 @@ import {
   escapeXml,
   estimateTextWidth,
   generateCurvedPath,
+  mmAttrs,
+  normalizeMatchLabel,
 } from '../svgUtils';
 
 interface ParseLineResult {
@@ -77,14 +79,16 @@ function parseMindmapNodeLine(rawText: string): ParseLineResult {
   };
 }
 
-export function parseMindmap(code: string): MindmapData {
+export function parseMindmap(code: string, lineOffset = 0): MindmapData {
   const lines = code.split('\n');
   const roots: MindmapNode[] = [];
   const stack: { node: MindmapNode; indent: number }[] = [];
   let nodeIdCounter = 1;
   let title: string | undefined;
 
-  for (const rawLine of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const lineNo = i + 1 + lineOffset;
     const trimmed = rawLine.trim();
     if (!trimmed || trimmed.startsWith('%%') || trimmed.toLowerCase() === 'mindmap') {
       continue;
@@ -111,10 +115,13 @@ export function parseMindmap(code: string): MindmapData {
 
     const node: MindmapNode = {
       id: nodeId,
+      explicitId: Boolean(explicitId),
       text,
       level: 0,
       shape,
       children: [],
+      srcLine: lineNo,
+      srcEndLine: lineNo,
     };
 
     // If stack is empty, this is the first root node
@@ -130,6 +137,8 @@ export function parseMindmap(code: string): MindmapData {
 
       if (stack.length > 0) {
         const parent = stack[stack.length - 1].node;
+        // Extend every open ancestor's subtree range to this line
+        for (const entry of stack) entry.node.srcEndLine = lineNo;
         node.level = parent.level + 1;
         parent.children.push(node);
       } else {
@@ -289,8 +298,25 @@ export function layoutMindmap(data: MindmapData): {
 
     const borderColor = node.color || 'var(--card-border, #cbd5e1)';
 
+    const meta = node.srcLine !== undefined
+      ? mmAttrs({
+          key: `node:${node.id}`,
+          kind: 'node',
+          role: 'mindmap-node',
+          id: node.id,
+          label: node.text,
+          line: node.srcLine,
+          endLine: node.srcEndLine,
+          match: [
+            ...(node.explicitId ? [`id:${node.id}`] : []),
+            `label:${normalizeMatchLabel(node.text)}`,
+          ],
+          extra: { level: String(node.level), ...(isRoot ? { root: 'true' } : {}) },
+        })
+      : '';
+
     svgNodes.push(`
-      <g class="mermaid-node" id="node-${escapeXml(node.id)}">
+      <g class="mermaid-node" id="node-${escapeXml(node.id)}"${meta}>
         <rect x="${dim.x}" y="${dim.y}" width="${dim.width}" height="${dim.height}" rx="${rx}" fill="var(--card-bg, #ffffff)" stroke="${borderColor}" stroke-width="${isRoot ? 2.5 : 1.5}" />
         <text x="${dim.x + dim.width / 2}" y="${dim.y + dim.height / 2}" text-anchor="middle" dominant-baseline="central" font-weight="${isRoot ? '700' : '500'}" font-size="${isRoot ? 13 : 12}" fill="var(--text, #0f172a)">${escapeXml(node.text)}</text>
       </g>

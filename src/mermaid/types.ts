@@ -41,10 +41,32 @@ export type NodeShape =
 export type EdgeLinkType = 'solid' | 'dashed' | 'thick';
 export type EdgeArrowType = 'arrow' | 'none' | 'circle' | 'cross';
 
-export interface FlowchartNode {
+/**
+ * Source position of a diagram element inside the mermaid code (1-based lines,
+ * relative to the code passed to the renderer). Used to map SVG elements back to
+ * the markdown file for "Point & Ask" and minimal source patches.
+ */
+export interface MermaidSourceRange {
+  srcLine?: number;
+  srcEndLine?: number;
+}
+
+/** Inline style resolved from `style`, `classDef`/`class` and `:::` statements. */
+export interface MermaidNodeStyle {
+  fill?: string;
+  stroke?: string;
+  color?: string;
+  strokeWidth?: string;
+}
+
+export interface FlowchartNode extends MermaidSourceRange {
   id: string;
   label: string;
   shape: NodeShape;
+  /** Line where the node's label/shape bracket was (last) defined. */
+  defLine?: number;
+  classes?: string[];
+  style?: MermaidNodeStyle;
   subgraphId?: string;
   x?: number;
   y?: number;
@@ -53,16 +75,18 @@ export interface FlowchartNode {
   rank?: number;
 }
 
-export interface FlowchartEdge {
+export interface FlowchartEdge extends MermaidSourceRange {
   from: string;
   to: string;
   label?: string;
   linkType: EdgeLinkType;
   arrowType: EdgeArrowType;
+  /** Arrowhead at the source end too (`<-->`). */
+  arrowStart?: boolean;
   points?: { x: number; y: number }[];
 }
 
-export interface FlowchartSubgraph {
+export interface FlowchartSubgraph extends MermaidSourceRange {
   id: string;
   title: string;
   nodeIds: string[];
@@ -77,6 +101,7 @@ export interface FlowchartGraph {
   nodes: Map<string, FlowchartNode>;
   edges: FlowchartEdge[];
   subgraphs: FlowchartSubgraph[];
+  classDefs?: Map<string, MermaidNodeStyle>;
 }
 
 // Sequence diagram types
@@ -185,6 +210,7 @@ export interface StateTransition {
 export interface StateData {
   states: Map<string, StateItem>;
   transitions: StateTransition[];
+  direction?: 'TB' | 'BT' | 'LR' | 'RL';
 }
 
 // ER diagram types
@@ -226,8 +252,10 @@ export interface PieData {
 }
 
 // Mindmap types
-export interface MindmapNode {
+export interface MindmapNode extends MermaidSourceRange {
   id: string;
+  /** True when the id was written in the source (e.g. `root((Text))`). */
+  explicitId?: boolean;
   text: string;
   level: number;
   shape?: 'rect' | 'circle' | 'pill' | 'cloud' | 'bang';
@@ -319,13 +347,13 @@ export interface TimelineData {
 }
 
 // Kanban types
-export interface KanbanItem {
+export interface KanbanItem extends MermaidSourceRange {
   id: string;
   label: string;
   shape?: string;
 }
 
-export interface KanbanColumn {
+export interface KanbanColumn extends MermaidSourceRange {
   id: string;
   title: string;
   items: KanbanItem[];

@@ -6,6 +6,8 @@ export * from './types';
 export * from './theme';
 export * from './svgUtils';
 export { detectDiagramType, renderDiagram } from './parser';
+export * from './sourceEdit';
+export * from './selectionPrompt';
 
 import { renderDiagram } from './parser';
 import { MermaidRenderOptions, MermaidRenderResult } from './types';

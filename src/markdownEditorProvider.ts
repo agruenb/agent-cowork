@@ -590,6 +590,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
             newConversation: hasLines ? false : true,
             startLine: hasLines ? message.startLine : undefined,
             endLine: hasLines ? message.endLine : undefined,
+            prompt: typeof message.prompt === 'string' ? message.prompt.slice(0, 2000) : undefined,
           });
           break;
         }
