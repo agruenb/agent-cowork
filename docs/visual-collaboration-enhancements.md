@@ -97,7 +97,7 @@ rarely know which diagram types exist or how to ask for them cleanly.
   same visual presets.
 
   ```text
-  #file:roadmap.md:12-28 Convert this bullet list into a Mermaid kanban diagram
+  #file:roadmap.md:12-28 Insert a Mermaid kanban diagram based on this section
   ```
 
 ---
