@@ -20,6 +20,7 @@ import { wireBlockFocus } from './blockFocus';
 import { wireBlockDelete } from './blockDelete';
 import { wireImageBlocks, applyPickedImage, updateImageBaseUri } from './imageBlocks';
 import { handleBlockKeyboardGuards, handleBlockquoteBackspace, handleTaskCheckboxBackspace } from './keyboardGuards';
+import { handleListItemBackspace } from './listBackspace';
 import { wireAllTaskListControls } from './taskListInteractions';
 import { handleInlineCodeArrowKey, wireInlineCodeCaret } from './inlineCodeCaret';
 import { handleWidgetSelectionExtend } from './widgetSelection';
@@ -70,6 +71,7 @@ import {
 import { formatMarkdownDiff, formatRawDiff } from '../markdown/diffEngine';
 import { updateRawLineNumbers } from './rawLineNumbers';
 import { handleListAutoFormat } from './listAutoFormat';
+import { normalizeTopLevelBlocks } from './blockNormalize';
 import {
   syncBlockLineAttributes,
   getVisibleLineInFormatted,
@@ -558,6 +560,11 @@ export function handleCanvasKeyDown(e: KeyboardEvent): void {
 
   // Backspace at the start of a quote: un-quote it instead of a silent no-op
   if (handleBlockquoteBackspace(e, canvas, () => emitCanvasEdit())) {
+    return;
+  }
+
+  // Backspace at the start of a list item: turn it into a paragraph (or outdent a nested item)
+  if (handleListItemBackspace(e, canvas, () => emitCanvasEdit())) {
     return;
   }
 
@@ -1190,6 +1197,15 @@ export function handleLineClickOrDragOutsideText(e: MouseEvent, canvas: HTMLElem
     blockEl =
       target.closest<HTMLElement>('li, p, h1, h2, h3, h4, h5, h6, blockquote') ||
       (target.classList.contains('editor-block') ? target : null);
+    if (!blockEl) {
+      // Plain top-level text containers (e.g. a <div> from native editing): use them as they
+      // are instead of jumping to the nearest known block (like the heading above).
+      let top: HTMLElement | null = target;
+      while (top && top.parentElement !== canvas) top = top.parentElement;
+      if (top && ((top.tagName === 'DIV' && !top.className) || top.tagName === 'P')) {
+        blockEl = top;
+      }
+    }
   }
 
   if (!blockEl) {
@@ -2389,6 +2405,10 @@ export function initMarkdownEditor(): void {
       }
     }
 
+    // Bare text / plain <div>s left by native editing (empty file, Enter after a heading)
+    // become real paragraphs, so clicks and Markdown shortcuts keep working on them.
+    normalizeTopLevelBlocks(canvas);
+
     emitCanvasEdit();
     if (isFindWidgetOpen()) {
       refreshFindIfOpen();
@@ -2478,6 +2498,7 @@ export function initMarkdownEditor(): void {
   canvas.addEventListener('beforeinput', handleBeforeInput as EventListener);
   // Markdown list shortcuts: "- " / "1. " start a list, "[ ] " in a bullet makes it a task
   canvas.addEventListener('beforeinput', ((e: InputEvent) => {
+    normalizeTopLevelBlocks(canvas);
     handleListAutoFormat(e, canvas, () => {
       wireTaskCheckboxes();
       emitCanvasEdit();
