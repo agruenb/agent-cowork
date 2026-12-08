@@ -76,8 +76,22 @@ describe('HTML source map', () => {
     assert.ok(copy.includes('<head><script src="/t/__cw/bridge.js"'));
     assert.ok(copy.includes('<h1 data-cw-b="'));
     assert.ok(copy.includes('<img data-cw-img="'));
-    const stripped = copy.replace(tag, '').replace(/ data-cw-(b|img)="[^"]*"/g, '');
+    assert.ok(copy.includes('<section data-cw-x="'));
+    const stripped = copy.replace(tag, '').replace(/ data-cw-(b|img|x)="[^"]*"/g, '');
     assert.strictEqual(stripped, DECK);
+  });
+
+  it('maps visual boxes (containers, canvas, inline svg) for Cowork, but not the page or text blocks', () => {
+    const map = buildSourceMap(DECK);
+    const boxes = [...map.boxes.values()].map((b) => b.tag);
+    assert.deepStrictEqual(boxes.sort(), ['div', 'section', 'svg', 'textarea', 'ul'].sort());
+    const section = [...map.boxes.values()].find((b) => b.tag === 'section')!;
+    assert.deepStrictEqual([section.startLine, section.endLine], [4, 16]);
+    assert.deepStrictEqual(bridgeMapData(map).boxes[section.id], [4, 16]);
+    // A box is never also a text block or an image.
+    for (const id of map.boxes.keys()) assert.ok(!map.blocks.has(id) && !map.images.has(id), id);
+    const chart = buildSourceMap('<body><div class="card"><canvas id="c"></canvas></div></body>');
+    assert.deepStrictEqual([...chart.boxes.values()].map((b) => b.tag), ['div', 'canvas']);
   });
 
   it('places the bridge first in <head>, after <html>, or at the top of a fragment', () => {

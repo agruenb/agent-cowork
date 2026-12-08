@@ -43,6 +43,12 @@ const EMPTY_TEXT_CONTAINERS = new Set([
   'mark', 'code', 'pre',
 ]);
 
+/** Skipped for text, but still visual items a user can point at for Cowork. */
+const VISUAL_SKIP_TAGS = new Set(['canvas', 'video', 'audio', 'iframe', 'object', 'embed', 'select', 'textarea', 'input']);
+
+/** Never Cowork boxes: the whole page, or nothing visible. */
+const NON_BOX_TAGS = new Set(['html', 'body', 'br', 'wbr', 'hr', 'source', 'track', 'col', 'colgroup', 'area', 'map', 'param', 'slot']);
+
 const VOID_TAGS = new Set([
   'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr',
 ]);
@@ -119,9 +125,23 @@ export interface ImageInfo {
   endLine: number;
 }
 
+/**
+ * A visual item that is neither a text block nor an image (`<div class="card">`, a section,
+ * a table, a chart canvas, an inline SVG): only pointed at for Cowork, never edited.
+ */
+export interface BoxInfo {
+  id: string;
+  tag: string;
+  tagStart: number;
+  tagNameEnd: number;
+  startLine: number;
+  endLine: number;
+}
+
 export interface HtmlSourceMap {
   blocks: Map<string, BlockInfo>;
   images: Map<string, ImageInfo>;
+  boxes: Map<string, BoxInfo>;
   /** Where the bridge script goes in the instrumented copy. */
   bridgeOffset: number;
 }
@@ -135,6 +155,8 @@ export interface BridgeBlockData {
 export interface BridgeMapData {
   blocks: Record<string, BridgeBlockData>;
   images: Record<string, [number, number]>;
+  /** Cowork boxes: 1-based source lines. */
+  boxes: Record<string, [number, number]>;
 }
 
 const p5Adapter: SigAdapter<P5Node> = {
@@ -290,6 +312,7 @@ export function buildSourceMap(source: string): HtmlSourceMap {
   const doc = parse(source, { sourceCodeLocationInfo: true });
   const blocks = new Map<string, BlockInfo>();
   const images = new Map<string, ImageInfo>();
+  const boxes = new Map<string, BoxInfo>();
   const usedTagStarts = new Map<number, string>();
   const ambiguous = new Set<number>();
 
@@ -353,6 +376,15 @@ export function buildSourceMap(source: string): HtmlSourceMap {
     });
   };
 
+  const addBox = (el: P5Element, id: string): void => {
+    const loc = el.sourceCodeLocation;
+    // Elements the parser added (implicit <tbody>) have no tag in the source to point at.
+    if (!loc?.startTag || NON_BOX_TAGS.has(el.tagName) || images.has(id)) return;
+    const [startLine, endLine] = lineOf(el);
+    claim(loc.startTag.startOffset, id);
+    boxes.set(id, { id, tag: el.tagName, tagStart: loc.startTag.startOffset, tagNameEnd: tagNameEndOf(source, loc.startTag.startOffset), startLine, endLine });
+  };
+
   /** Images inside a text block (`<p>Logo <img src=…> text</p>`) stay replaceable. */
   const collectImages = (node: P5Element, path: string): void => {
     node.childNodes.forEach((child, index) => {
@@ -368,8 +400,13 @@ export function buildSourceMap(source: string): HtmlSourceMap {
       if (!isElement(child)) return;
       const id = path ? `${path}.${index}` : String(index);
       const el = child;
-      if (SKIP_TAGS.has(el.tagName) && el.namespaceURI !== SVG_NS) return;
+      if (SKIP_TAGS.has(el.tagName) && el.namespaceURI !== SVG_NS) {
+        if (el.namespaceURI === HTML_NS && VISUAL_SKIP_TAGS.has(el.tagName)) addBox(el, id);
+        return;
+      }
       if (el.namespaceURI === SVG_NS) {
+        // An inline SVG (a diagram, an icon) is one Cowork box; its shapes are not.
+        if (el.tagName === 'svg' && node.nodeName !== 'svg') addBox(el, id);
         if (el.tagName === 'style' || el.tagName === 'script' || el.tagName === 'title' || el.tagName === 'desc') return;
         if (el.tagName === 'text' || el.tagName === 'tspan') {
           if (isInlineOnly(el) && hasDirectText(el)) {
@@ -393,9 +430,11 @@ export function buildSourceMap(source: string): HtmlSourceMap {
         }
         if (isEmptyContent(el)) {
           if (EMPTY_TEXT_CONTAINERS.has(el.tagName)) addBlock(el, id);
+          else if (!isInlineTag(el)) addBox(el, id);
           return;
         }
       }
+      if (!isInlineTag(el)) addBox(el, id);
       walk(el, id);
     });
   };
@@ -405,9 +444,10 @@ export function buildSourceMap(source: string): HtmlSourceMap {
   for (const offset of ambiguous) {
     for (const [id, b] of blocks) if (b.start === offset) blocks.delete(id);
     for (const [id, img] of images) if (img.tagStart === offset) images.delete(id);
+    for (const [id, box] of boxes) if (box.tagStart === offset) boxes.delete(id);
   }
 
-  return { blocks, images, bridgeOffset: findBridgeOffset(doc) };
+  return { blocks, images, boxes, bridgeOffset: findBridgeOffset(doc) };
 }
 
 function findBridgeOffset(doc: DefaultTreeAdapterMap['document']): number {
@@ -431,7 +471,9 @@ export function bridgeMapData(map: HtmlSourceMap): BridgeMapData {
   for (const b of map.blocks.values()) blocks[b.id] = { h: b.hash, l: [b.startLine, b.endLine] };
   const images: Record<string, [number, number]> = {};
   for (const img of map.images.values()) images[img.id] = [img.startLine, img.endLine];
-  return { blocks, images };
+  const boxes: Record<string, [number, number]> = {};
+  for (const box of map.boxes.values()) boxes[box.id] = [box.startLine, box.endLine];
+  return { blocks, images, boxes };
 }
 
 export interface InstrumentOptions {
@@ -441,12 +483,13 @@ export interface InstrumentOptions {
 
 /**
  * Builds the instrumented copy that the iframe renders: `data-cw-b` on text blocks,
- * `data-cw-img` on replaceable images and the bridge script. Never written to the user's file.
+ * `data-cw-img` on replaceable images, `data-cw-x` on Cowork boxes and the bridge script. Never written to the user's file.
  */
 export function instrumentHtml(source: string, map: HtmlSourceMap, opts: InstrumentOptions): string {
   const inserts: { offset: number; text: string; order: number }[] = [];
   for (const b of map.blocks.values()) inserts.push({ offset: b.tagNameEnd, text: ` data-cw-b="${b.id}"`, order: 1 });
   for (const img of map.images.values()) inserts.push({ offset: img.tagNameEnd, text: ` data-cw-img="${img.id}"`, order: 2 });
+  for (const box of map.boxes.values()) inserts.push({ offset: box.tagNameEnd, text: ` data-cw-x="${box.id}"`, order: 3 });
   inserts.push({ offset: map.bridgeOffset, text: opts.bridgeTag, order: 0 });
   inserts.sort((a, b) => a.offset - b.offset || a.order - b.order);
   let out = '';

@@ -371,6 +371,42 @@ describe('HTML editor (real VS Code)', function () {
     await s.press('Escape');
   });
 
+  it('edit mode selects visual boxes for Cowork: Esc climbs from text to its section, a chart canvas on click', async () => {
+    const s = vscodeSession();
+    const src = corpus('one-pager.html');
+    const { outer, deck } = await openHtml('html/one-pager.html', src);
+    await clickIn(deck, '#ziele h2');
+    await s.press('Escape');
+    await waitFor(async () => deck.evaluate(() => document.getElementById('ziele')!.hasAttribute('data-cw-box')), 3000, 'section selected');
+    await waitFor(async () => outer.evaluate(() => !!document.querySelector('#btn-selection-cowork.is-visible')), 3000, 'floating Cowork button');
+    await s.page.waitForTimeout(300);
+    await s.host('globalThis.__agentCoworkE2E.lastCoworkQuery = undefined;');
+    await clickButton(outer, 'btn-selection-cowork');
+    const query = await waitFor(async () => s.host<string | null>('return globalThis.__agentCoworkE2E.lastCoworkQuery ?? null'), 5000, 'cowork query');
+    const lines = src.split('\n');
+    const start = lines.findIndex((l) => l.includes('<section id="ziele">')) + 1;
+    const end = lines.findIndex((l, i) => i >= start && l.includes('</section>')) + 1;
+    assert.ok(query.includes(`one-pager.html:${start}-${end}`), query);
+    // A box without its own text is identified by its line range only (no nested content).
+    assert.ok(!/Regarding|Zu "/.test(query), query);
+    await s.host("await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');").catch(() => {});
+    // The file is untouched: boxes are only marked in the served copy.
+    assert.strictEqual(s.readFile('html/one-pager.html'), src);
+
+    const { outer: chartOuter, deck: chart } = await openHtml('html/chartjs.html', corpus('chartjs.html'));
+    await waitFor(async () => chart.evaluate(() => (document.querySelector('canvas') as HTMLCanvasElement).width > 0), 20000, 'chart drawn');
+    await clickIn(chart, 'canvas');
+    await waitFor(async () => chart.evaluate(() => document.querySelector('canvas')!.hasAttribute('data-cw-box')), 3000, 'canvas selected');
+    await waitFor(async () => chartOuter.evaluate(() => !!document.querySelector('#btn-selection-cowork.is-visible')), 3000, 'floating Cowork button on chart');
+    await chartOuter.waitForTimeout(300);
+    await s.host('globalThis.__agentCoworkE2E.lastCoworkQuery = undefined;');
+    await clickButton(chartOuter, 'btn-selection-cowork');
+    const chartQuery = await waitFor(async () => s.host<string | null>('return globalThis.__agentCoworkE2E.lastCoworkQuery ?? null'), 5000, 'chart cowork query');
+    const canvasLine = corpus('chartjs.html').split('\n').findIndex((l) => l.includes('<canvas')) + 1;
+    assert.strictEqual(chartQuery.trim(), `#file:html/chartjs.html:${canvasLine}`);
+    await s.host("await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');").catch(() => {});
+  });
+
   it('Before / After review: reject restores the baseline', async () => {
     const s = vscodeSession();
     const baseline = corpus('scroll-snap.html');

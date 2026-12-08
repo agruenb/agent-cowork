@@ -468,16 +468,21 @@ import {
   // Selection reporting (for Cowork)
   // ---------------------------------------------------------------------------------------
 
+  /** Everything with source lines: text blocks, images and Cowork boxes (div, section, canvas, svg, ...). */
+  const MAPPED = '[data-cw-b], [data-cw-img], [data-cw-x]';
+
   const linesOf = (node: Node | null): [number, number] | null => {
     if (!map || !node) return null;
     const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
-    const target = el?.closest('[data-cw-b], [data-cw-img]');
+    const target = el?.closest(MAPPED);
     if (!target) return null;
     const b = target.getAttribute('data-cw-b');
     if (b && map.blocks[b]) return map.blocks[b].l;
     const i = target.getAttribute('data-cw-img');
     if (i && map.images[i]) return map.images[i];
-    return null;
+    const x = target.getAttribute('data-cw-x');
+    if (x && map.boxes?.[x]) return map.boxes[x];
+    return target.parentElement ? linesOf(target.parentElement) : null;
   };
 
   const focusBox = (el: HTMLElement | null) => {
@@ -487,17 +492,30 @@ import {
     el?.setAttribute('data-cw-box', '');
   };
 
-  /** A mapped box under the pointer that is not edited as text (read-only text, containers). */
+  /**
+   * The innermost mapped item under the pointer that is not edited as text: a visual box
+   * (card <div>, section, table, chart canvas, inline SVG) or read-only text.
+   */
   const boxTarget = (target: EventTarget | null): HTMLElement | null => {
     if (!editable || mode !== 'edit' || presenting || !(target instanceof Element)) return null;
-    const el = target.closest('[data-cw-b], [data-cw-img]') as HTMLElement | null;
+    const el = target.closest(MAPPED) as HTMLElement | null;
     return el && linesOf(el) ? el : null;
   };
 
+  /** The box around an item (Esc climbs outwards: text -> card -> section -> nothing). */
+  const parentBox = (el: Element): HTMLElement | null => {
+    const up = el.parentElement?.closest(MAPPED) as HTMLElement | null;
+    return up && linesOf(up) ? up : null;
+  };
+
+  /**
+   * Text that names the item in the chat prompt: only for text (a text block, or an element
+   * with its own text). A box without its own text (card, section, chart, image) is identified
+   * by its full source line range alone; its nested content would only clutter the chat input.
+   */
   const boxLabel = (el: Element): string => {
-    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
-    if (text) return text.slice(0, 300);
-    return (el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim().slice(0, 300);
+    const ownText = el.hasAttribute('data-cw-b') || Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.nodeValue || '').trim());
+    return ownText ? (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300) : '';
   };
 
   type Rect = { top: number; bottom: number; left: number; right: number };
@@ -684,6 +702,16 @@ import {
         post({ type: redo ? 'redo' : 'undo' });
         return;
       }
+      // Esc on a selected box selects the box around it (the deck never sees this Esc).
+      if (!editing && e.key === 'Escape' && (focusedBox || selectedImage) && editable && mode === 'edit' && !presenting) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const from = (focusedBox || selectedImage)!;
+        selectImage(null);
+        focusBox(parentBox(from));
+        reportSelection();
+        return;
+      }
       if (!editing || !(e.target instanceof Node) || !editing.contains(e.target)) {
         if (isMod(e) && !['c', 'x', 'v', 'a'].includes(key)) forwardKey(e);
         return;
@@ -692,7 +720,10 @@ import {
       e.stopImmediatePropagation();
       if (e.key === 'Escape') {
         e.preventDefault();
+        const block = editing;
         endEditing();
+        focusBox(parentBox(block));
+        reportSelection();
         return;
       }
       if (e.key === 'Enter') {
