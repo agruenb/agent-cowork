@@ -11,3 +11,5 @@ AGENTS.md
 .gitignore
 *.vsix
 resources/icon.svg
+.claude/**
+.gallery/**
