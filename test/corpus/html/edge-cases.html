@@ -1,0 +1,24 @@
+<!-- An HTML fragment without html/head/body tags, written by hand -->
+<title>Edge cases</title>
+<style>.bold-class { font-weight: 700 } .x { color: teal }</style>
+<h1 class=title>Unquoted &amp; plain</h1>
+<p>Implicitly closed paragraph
+<p>Second <b>misnested <i>tags</b> here</i>
+<ul>
+  <li>Implicit item one
+  <li>Implicit item two &copy; 2026
+</ul>
+<p class="bold-class">Bold from a class</p>
+<p style="color:red">Red with inline style</p>
+<p>Comment <!-- keep me --> inside text</p>
+<p>Line one<br>Line two<br/>Line three</p>
+<p>Non&nbsp;breaking and &#8212; numeric &#x2014; entities, legacy &amp &lt;tag&gt;</p>
+<div class="card" style="background: url(assets/cover.svg) center / cover; height: 40px"></div>
+<p>Inline <img src="assets/logo.svg" alt="icon" width="16"> image in text</p>
+<template><p>Template content</p></template>
+<noscript><p>No script</p></noscript>
+<textarea>Not editable</textarea>
+<p></p>
+<pre>  preformatted
+    text</pre>
+<button><span class="icon">★</span> Star</button>

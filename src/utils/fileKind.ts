@@ -1,6 +1,6 @@
 import * as path from 'path';
 
-export type FileKind = 'markdown' | 'code' | 'image' | 'file';
+export type FileKind = 'markdown' | 'html' | 'code' | 'image' | 'file';
 
 export const MARKDOWN_EXTENSIONS: readonly string[] = [
   '.md',
@@ -27,6 +27,9 @@ export const IMAGE_EXTENSIONS: readonly string[] = [
   '.apng',
 ];
 
+/** Web pages and HTML presentations (opened in the HTML editor, shown with a globe). */
+export const HTML_EXTENSIONS: readonly string[] = ['.html', '.htm', '.xhtml'];
+
 export const CODE_EXTENSIONS: readonly string[] = [
   // JavaScript & TypeScript
   '.js',
@@ -38,9 +41,6 @@ export const CODE_EXTENSIONS: readonly string[] = [
   '.cts',
   '.tsx',
   // Web & UI
-  '.html',
-  '.htm',
-  '.xhtml',
   '.vue',
   '.svelte',
   '.astro',
@@ -161,7 +161,7 @@ export const CODE_FILENAMES: readonly string[] = [
 ];
 
 /**
- * Determines the file kind ('markdown', 'code', 'image', or generic 'file') for a given path.
+ * Determines the file kind ('markdown', 'html', 'code', 'image', or generic 'file') for a given path.
  */
 export function getFileKind(filePath: string): FileKind {
   if (!filePath) {
@@ -175,6 +175,10 @@ export function getFileKind(filePath: string): FileKind {
 
   if (IMAGE_EXTENSIONS.includes(ext)) {
     return 'image';
+  }
+
+  if (HTML_EXTENSIONS.includes(ext)) {
+    return 'html';
   }
 
   if (CODE_EXTENSIONS.includes(ext)) {

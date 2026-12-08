@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Architecture Overview</title>
+<style>
+  body { margin: 0; font-family: "Segoe UI", sans-serif; background: #fff; }
+  .slide { width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  svg text { font-size: 14px; fill: #0f172a; }
+  .box { fill: #e0f2fe; stroke: #0284c7; }
+  .legend { display: flex; gap: 2em; font-size: 0.9em; }
+  .legend span::before { content: '■ '; color: #0284c7; }
+</style>
+</head>
+<body>
+  <div class="slide">
+    <h1>Architecture Overview</h1>
+    <svg width="600" height="220" viewBox="0 0 600 220">
+      <rect class="box" x="20" y="80" width="140" height="60" rx="8"/>
+      <text x="90" y="115" text-anchor="middle">Web App</text>
+      <rect class="box" x="230" y="80" width="140" height="60" rx="8"/>
+      <text x="300" y="108" text-anchor="middle">API Gateway<tspan x="300" dy="16" font-size="11">REST &amp; GraphQL</tspan></text>
+      <rect class="box" x="440" y="80" width="140" height="60" rx="8"/>
+      <text x="510" y="115" text-anchor="middle">Database</text>
+      <path d="M160 110H230M370 110H440" stroke="#0284c7" stroke-width="2" marker-end="url(#a)"/>
+      <defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#0284c7"/></marker></defs>
+      <title>System diagram</title>
+    </svg>
+    <div class="legend"><span>Managed service</span><span>Self-hosted</span></div>
+  </div>
+</body>
+</html>

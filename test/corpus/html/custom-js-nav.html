@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Product Launch Plan</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: Inter, system-ui, sans-serif; background: #0b1020; color: #e2e8f0; overflow: hidden; }
+  .slide { position: absolute; inset: 0; padding: 6vh 7vw; display: none; flex-direction: column; justify-content: center; gap: 3vh; }
+  .slide.active { display: flex; }
+  h1 { font-size: 6vh; } h2 { font-size: 4.5vh; color: #93c5fd; }
+  p, li { font-size: 2.6vh; line-height: 1.5; }
+  .counter { position: fixed; bottom: 2vh; right: 3vw; font-size: 1.8vh; opacity: .7; }
+  .nav { position: fixed; bottom: 2vh; left: 3vw; display: flex; gap: 8px; }
+  .nav button { background: #1e293b; color: #e2e8f0; border: 0; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div class="slide active">
+    <h1>Product Launch Plan</h1>
+    <p>From beta to general availability in <b>six weeks</b>.</p>
+  </div>
+  <div class="slide">
+    <h2>Timeline</h2>
+    <ol>
+      <li>Week 1&ndash;2: Close beta feedback</li>
+      <li>Week 3&ndash;4: Pricing &amp; packaging</li>
+      <li>Week 5&ndash;6: Launch campaign</li>
+    </ol>
+  </div>
+  <div class="slide">
+    <h2>Owners</h2>
+    <p>Marketing: <span class="owner">Dana</span>. Engineering: <span class="owner">Lee</span>.</p>
+  </div>
+  <div class="counter"><span id="current">1</span> / <span id="total">3</span></div>
+  <div class="nav"><button id="prev">Prev</button><button id="next">Next</button></div>
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    let i = 0;
+    function show(n) {
+      i = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, k) => s.classList.toggle('active', k === i));
+      document.getElementById('current').textContent = String(i + 1);
+      location.hash = '#' + (i + 1);
+    }
+    document.getElementById('total').textContent = String(slides.length);
+    document.getElementById('prev').onclick = () => show(i - 1);
+    document.getElementById('next').onclick = () => show(i + 1);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') show(i + 1);
+      if (e.key === 'ArrowLeft') show(i - 1);
+    });
+    document.addEventListener('click', (e) => { if (!e.target.closest('button')) show(i + 1); });
+    show(Number(location.hash.slice(1) || 1) - 1);
+  </script>
+</body>
+</html>

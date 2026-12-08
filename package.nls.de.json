@@ -38,5 +38,8 @@
   "config.language.auto": "Automatisch (folgt der Spracheinstellung des Editors / von VS Code)",
   "config.language.en": "Englisch (English)",
   "config.language.de": "Deutsch",
-  "customEditor.markdownEditor.displayName": "Agent Cowork Markdown-Editor"
+  "customEditor.markdownEditor.displayName": "Agent Cowork Markdown-Editor",
+  "customEditor.htmlEditor.displayName": "Agent Cowork HTML-Editor",
+  "command.openHtmlAsText.title": "Als Text öffnen",
+  "command.openHtmlEditor.title": "Als Präsentation öffnen"
 }

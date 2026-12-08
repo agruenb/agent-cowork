@@ -60,6 +60,10 @@ export function getFileWithDotIconUri(
   <line x1="13" y1="11.5" x2="11" y2="17.5" stroke="${text}" stroke-width="1.3" stroke-linecap="round" />
   <polyline points="14.5 12 16.5 14.5 14.5 17" fill="none" stroke="${text}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />`;
           break;
+        case 'html':
+          innerContent = `  <circle cx="12" cy="14.25" r="4.6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.3" />
+  <path d="M7.4 14.25 H16.6 M12 9.65 C13.35 10.9 14 12.45 14 14.25 C14 16.05 13.35 17.6 12 18.85 M12 9.65 C10.65 10.9 10 12.45 10 14.25 C10 16.05 10.65 17.6 12 18.85" fill="none" stroke="#2563eb" stroke-width="1.1" stroke-linecap="round" />`;
+          break;
         case 'image':
           innerContent = `  <circle cx="9.5" cy="11.5" r="1.25" fill="${text}" />
   <path d="M7.5 18 L10.5 13.5 L12.5 16 L14 14 L16.5 18 Z" fill="${fold}" stroke="${text}" stroke-width="1.2" stroke-linejoin="round" />`;

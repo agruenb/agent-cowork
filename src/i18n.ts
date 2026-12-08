@@ -31,6 +31,37 @@ export function getEffectiveLanguage(): SupportedLanguage {
 }
 
 const enTranslations: Record<string, string> = {
+  // HTML editor
+  'HTML Werkzeugleiste': 'HTML toolbar',
+  'Bearbeiten: Text anklicken und tippen': 'Edit: click a text and type',
+  'Bedienen: Klicks und Tasten gehen an die Seite': 'Interact: clicks and keys go to the page',
+  'Bearbeiten': 'Edit',
+  'Bedienen': 'Interact',
+  'Durchgestrichen (Cmd+Shift+X)': 'Strikethrough (Cmd+Shift+X)',
+  'Hier nicht möglich: Formatierung ist gemischt oder kommt von außerhalb des Textes':
+    'Not possible here: the formatting is mixed or comes from outside this text',
+  'Zuerst einen Text zum Bearbeiten anklicken': 'Click a text to edit it first',
+  'Bild ersetzen (oder Bilddatei mit gedrückter Umschalttaste auf ein Bild ziehen)':
+    'Replace image (or drag an image file onto a picture while holding Shift)',
+  'Zuerst ein Bild anklicken': 'Click an image first',
+  'Nachher': 'After',
+  'Vorher': 'Before',
+  'Nebeneinander': 'Side by side',
+  'Code-Änderungen anzeigen': 'Show code changes',
+  'Präsentieren': 'Present',
+  'Präsentation beenden (Esc)': 'Exit presentation (Esc)',
+  'Im Browser öffnen': 'Open in browser',
+  'Mit KI-Agent an dieser Datei zusammenarbeiten (Auswahl wird mitgeschickt)':
+    'Cowork with AI Agent on this file (the selection is included)',
+  'Neu laden': 'Reload',
+  'Umschalttaste gedrückt halten, um das Bild abzulegen': 'Hold Shift to drop the image',
+  'Die Datei wurde geändert. Neu laden, um die Änderungen zu sehen.': 'The file was changed. Reload to see the changes.',
+  'Die Datei wurde gleichzeitig an dieser Stelle geändert. Deine letzte Eingabe wurde nicht gespeichert.':
+    'The file was changed at the same place. Your last input was not saved.',
+  'Zu "{0}":': 'Regarding "{0}":',
+  'Bitte eine Bilddatei verwenden (PNG, JPG, GIF, SVG, WebP).': 'Please use an image file (PNG, JPG, GIF, SVG, WebP).',
+  '{0} (Vorher ↔ Nachher)': '{0} (Before ↔ After)',
+  'Präsentation öffnen': 'Open as presentation',
   'Willkommen bei Agent Cowork': 'Welcome to Agent Cowork',
   'Ihre intuitive Arbeitsumgebung für KI-gestütztes Arbeiten':
     'Your intuitive workspace for AI-powered collaboration',

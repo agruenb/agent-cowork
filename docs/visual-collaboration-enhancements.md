@@ -95,14 +95,9 @@ rarely know which diagram types exist or how to ask for them cleanly.
 - **On Markdown lists and tables ("Visualize as…"):** When a user selects a bulleted
   list or table, the selection action bar includes a **Visualize as…** menu with the
   same visual presets.
-- **Renderer-aware prompt pre-fill:** Selecting a target preset pre-fills the chat
-  with the source line range, the target diagram type, and a compact syntax reminder
-  matched to our renderer in `src/mermaid/` (preventing the agent from using obscure
-  directives our renderer doesn't support):
 
   ```text
   #file:roadmap.md:12-28 Convert this bullet list into a Mermaid kanban diagram
-  (keep the original list or replace it? Replace it):
   ```
 
 ---

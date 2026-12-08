@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Module and fetch</title>
+  <link rel="stylesheet" href="assets/report.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <h1 id="headline">Quarterly Numbers</h1>
+  <p>Static intro that stays editable.</p>
+  <ul id="numbers"></ul>
+  <p id="storage">storage pending</p>
+  <img src="assets/logo.svg" alt="Logo" width="64">
+  <script type="module">
+    import { formatEuro } from './assets/format.js';
+    const res = await fetch('./assets/data.json');
+    const data = await res.json();
+    const list = document.getElementById('numbers');
+    for (const row of data.rows) {
+      const li = document.createElement('li');
+      li.textContent = `${row.label}: ${formatEuro(row.value)}`;
+      list.appendChild(li);
+    }
+    localStorage.setItem('cw-test', 'ok');
+    document.getElementById('storage').textContent = 'storage ' + localStorage.getItem('cw-test');
+    window.__deckLoaded = true;
+  </script>
+</body>
+</html>

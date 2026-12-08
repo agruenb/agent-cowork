@@ -41,7 +41,8 @@
     "onView:agentCowork.folderView",
     "onCommand:agent-cowork.openWorkspaceFolder",
     "onCommand:agent-cowork.toggleCoworkView",
-    "onCustomEditor:agentCowork.markdownEditor"
+    "onCustomEditor:agentCowork.markdownEditor",
+    "onCustomEditor:agentCowork.htmlEditor"
   ],
   "contributes": {
     "customEditors": [
@@ -51,6 +52,16 @@
         "selector": [
           {
             "filenamePattern": "*.{md,markdown,mdown,mkdn,mdx}"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "agentCowork.htmlEditor",
+        "displayName": "%customEditor.htmlEditor.displayName%",
+        "selector": [
+          {
+            "filenamePattern": "*.{html,htm}"
           }
         ],
         "priority": "default"
@@ -208,6 +219,18 @@
         "category": "%command.category%",
         "title": "%command.replace.title%",
         "icon": "$(find-replace)"
+      },
+      {
+        "command": "agent-cowork.openHtmlAsText",
+        "category": "%command.category%",
+        "title": "%command.openHtmlAsText.title%",
+        "icon": "$(code)"
+      },
+      {
+        "command": "agent-cowork.openHtmlEditor",
+        "category": "%command.category%",
+        "title": "%command.openHtmlEditor.title%",
+        "icon": "$(preview)"
       }
     ],
     "viewsContainers": {
@@ -315,6 +338,28 @@
           "when": "view == agentCowork.folderView && (viewItem == file || viewItem == folder)",
           "group": "4_delete@1"
         }
+      ],
+      "editor/title": [
+        {
+          "command": "agent-cowork.openHtmlAsText",
+          "when": "activeCustomEditorId == 'agentCowork.htmlEditor'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "agent-cowork.openHtmlEditor",
+          "when": "resourceExtname =~ /^\\.html?$/i && !activeCustomEditorId && activeEditor == 'workbench.editors.files.textFileEditor'",
+          "group": "navigation@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "agent-cowork.openHtmlAsText",
+          "when": "activeCustomEditorId == 'agentCowork.htmlEditor'"
+        },
+        {
+          "command": "agent-cowork.openHtmlEditor",
+          "when": "resourceExtname =~ /^\\.html?$/i"
+        }
       ]
     },
     "keybindings": [
@@ -403,7 +448,8 @@
     "test:e2e": "npm run compile && mocha -r tsx --require test/e2e/setup.ts --timeout 180000 'test/e2e/**/*.e2e.ts'",
     "test:e2e:bugs": "npm run compile && mocha -r tsx --require test/e2e/setup.ts --timeout 180000 test/e2e/reportedBugs.e2e.ts test/e2e/lifecycle.e2e.ts",
     "test:e2e:corpus": "npm run compile && mocha -r tsx --require test/e2e/setup.ts --timeout 180000 test/e2e/invariants.e2e.ts",
-    "test:e2e:fuzz": "npm run compile && mocha -r tsx --require test/e2e/setup.ts --timeout 180000 test/e2e/fuzz.e2e.ts"
+    "test:e2e:fuzz": "npm run compile && mocha -r tsx --require test/e2e/setup.ts --timeout 180000 test/e2e/fuzz.e2e.ts",
+    "test:e2e:html": "npm run compile && mocha -r tsx --require test/e2e/setup.ts --timeout 180000 test/e2e/htmlEditor.e2e.ts"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
@@ -417,6 +463,7 @@
     "eslint": "^8.57.0",
     "jsdom": "^29.1.1",
     "mocha": "^12.0.0",
+    "parse5": "^7.3.0",
     "playwright-core": "^1.49.1",
     "tsx": "^4.23.13",
     "typescript": "^5.3.3"

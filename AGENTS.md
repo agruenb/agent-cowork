@@ -45,3 +45,18 @@ Implements `docs/visual-collaboration-strategy.md`. No custom markup ever goes i
 - **Header buttons**: every agent button is labelled "Cowork" (never translated, same chat icon as the toolbar). The maximize button (`setDiagramMaximized` in `src/webview/mermaidControls.ts`) floats the block over the editor, fits the diagram (`fitDiagramToPreview`) and restores the previous camera on Esc / button / backdrop click.
 - **Before / After review**: diff blocks render Before and After independently (`.mermaid-diff-panes`) with After / Before / Side by side / Code diff views and a shared pan/zoom camera; `src/webview/diagramDiff.ts` rings added / removed / renamed elements (matched by stable id or label).
 - **E2E seam**: with `AGENT_COWORK_E2E=1`, the last chat pre-fill is stored in `globalThis.__agentCoworkE2E.lastCoworkQuery`.
+
+## HTML Editor (presentations)
+
+Implements `docs/html-presentation-implementation-plan.md` (see §3.1 and §14 there for the decisions). The user's file never receives extension markup.
+
+- **Provider**: `src/htmlEditorProvider.ts` (`agentCowork.htmlEditor`, default for `*.{html,htm}`). Commands `agent-cowork.openHtmlAsText` / `agent-cowork.openHtmlEditor`. Shared host helpers (image import into `assets/`, accept/reject of chat edits, nonce) live in `src/editorShared.ts`.
+- **Serving**: `src/html/renderServer.ts` serves an instrumented copy from memory and the file's assets from disk on `http://127.0.0.1:<port>/<token>/<root>/...`; the webview frames it in a sandboxed 16:9 iframe (`FRAME_ASPECT`); in present mode the iframe fills the whole stage and the deck scales itself, as in a browser. Deck JS always runs; never scale it with CSS.
+- **Present mode**: maximize editor group + Zen mode, with `zenMode.centerLayout/showTabs/hideStatusBar` overridden only while presenting and restored afterwards.
+- **Focus**: the deck iframe gets keyboard focus as soon as it is ready and whenever the tab becomes active, so arrow keys navigate without a click.
+- **Toolbar**: labelled Edit / Interact toggle, B/I/S, replace image, present, open in browser, Cowork. No view-source button and no hover hint for script-generated text.
+- **Icon**: `.html/.htm/.xhtml` are their own file kind (`html` in `src/utils/fileKind.ts`) with the blue globe `resources/icons/html.svg` (icon theme, folder tree, opened-dot icon).
+- **Source mapping** (pure, parse5, host only): `src/html/sourceMap.ts` finds text blocks (`data-cw-b`) and images (`data-cw-img`) and instruments the copy; `src/html/sourcePatch.ts` turns edits into minimal patches that reuse the original source; `src/html/signature.ts` is the structural hash both sides compute to detect script-changed (read-only) text.
+- **Bridge**: `src/html/bridge.ts` (+ DOM helpers in `bridgeCore.ts`, `dist/htmlBridge.js`) runs inside the deck: edit/interact modes, contenteditable on one block at a time, keyboard isolation, B/I/S plans, images, link interception, position save/restore. Outer webview: `src/webview/htmlEditor.ts`, CSS `src/webview/styles/html.css`.
+- **Invariants**: opening and closing a file leaves it byte-identical; a no-op edit writes nothing; bold on/off is byte-identical (`test/htmlCorpus.test.ts` over `test/corpus/html/`). Each gesture is one `WorkspaceEdit` (one undo step).
+- **Tests**: unit `test/html*.test.ts`; real VS Code `test/e2e/htmlEditor.e2e.ts`, `npm run test:e2e:html` (render incl. CDN/module/fetch, edit + undo, bold, external reload, Cowork query, review reject, corpus invariant).

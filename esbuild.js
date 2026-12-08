@@ -54,6 +54,36 @@ async function main() {
     plugins: [esbuildProblemMatcherPlugin],
   });
 
+  // 2b. HTML editor webview (Browser)
+  const htmlEditorCtx = await esbuild.context({
+    entryPoints: ['src/webview/htmlEditor.ts'],
+    bundle: true,
+    format: 'iife',
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    platform: 'browser',
+    outfile: 'dist/htmlEditor.js',
+    logLevel: 'silent',
+    plugins: [esbuildProblemMatcherPlugin],
+  });
+
+  // 2c. Bridge script injected into the rendered copy of HTML files (runs inside the deck iframe).
+  // Inline source map: the deck page cannot load a separate map file from the extension.
+  const htmlBridgeCtx = await esbuild.context({
+    entryPoints: ['src/html/bridge.ts'],
+    bundle: true,
+    format: 'iife',
+    minify: production,
+    sourcemap: production ? false : 'inline',
+    sourcesContent: false,
+    platform: 'browser',
+    target: 'es2020',
+    outfile: 'dist/htmlBridge.js',
+    logLevel: 'silent',
+    plugins: [esbuildProblemMatcherPlugin],
+  });
+
   // 3. Webview styles bundle (CSS)
   const cssCtx = await esbuild.context({
     entryPoints: ['src/webview/styles/index.css'],
@@ -69,13 +99,19 @@ async function main() {
   if (watch) {
     await extensionCtx.watch();
     await webviewCtx.watch();
+    await htmlEditorCtx.watch();
+    await htmlBridgeCtx.watch();
     await cssCtx.watch();
   } else {
     await extensionCtx.rebuild();
     await webviewCtx.rebuild();
+    await htmlEditorCtx.rebuild();
+    await htmlBridgeCtx.rebuild();
     await cssCtx.rebuild();
     await extensionCtx.dispose();
     await webviewCtx.dispose();
+    await htmlEditorCtx.dispose();
+    await htmlBridgeCtx.dispose();
     await cssCtx.dispose();
   }
 }

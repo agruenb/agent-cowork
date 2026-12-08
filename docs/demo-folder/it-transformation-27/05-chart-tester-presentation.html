@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IT Transformation 2027 | Diagram Test Plan</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --blue: #2563eb;
+      --blue-soft: #dbeafe;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --red: #dc2626;
+      --red-soft: #fee2e2;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+      --slide-w: 1280px;
+      --slide-h: 960px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #dbe4f0; color: var(--ink); font-family: Inter, Aptos, "Segoe UI", Arial, sans-serif; }
+    body { display: grid; place-items: center; overflow: hidden; }
+    .deck { position: relative; width: min(1280px, 100vw); height: min(960px, 100vh); }
+    .slide {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      background: #fff; overflow: hidden; display: none;
+      padding: 68px 78px 48px;
+    }
+    .slide.active { display: flex; flex-direction: column; }
+    .slide::after {
+      content: ""; position: absolute; left: 78px; right: 78px; bottom: 31px;
+      height: 1px; background: var(--line);
+    }
+    .slide-no { position: absolute; right: 78px; bottom: 13px; color: var(--muted); font-size: 14px; }
+    .kicker { color: var(--blue); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: 17px; margin-bottom: 12px; }
+    h1 { font-size: 58px; line-height: 1.02; letter-spacing: -.045em; margin: 0 0 20px; }
+    h2 { font-size: 43px; line-height: 1.08; letter-spacing: -.035em; margin: 0 0 28px; }
+    h3 { font-size: 23px; margin: 0 0 10px; }
+    p { margin: 0; }
+    .lead { font-size: 25px; line-height: 1.45; color: #475569; max-width: 900px; }
+    .eyebrow { color: var(--muted); font-size: 16px; font-weight: 700; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .card { border: 1px solid var(--line); border-radius: 18px; padding: 22px; background: #fff; }
+    .card.blue { background: var(--blue-soft); border-color: #bfdbfe; }
+    .card.green { background: var(--green-soft); border-color: #bbf7d0; }
+    .card.red { background: var(--red-soft); border-color: #fecaca; }
+    .card.amber { background: var(--amber-soft); border-color: #fde68a; }
+    .card.violet { background: var(--violet-soft); border-color: #ddd6fe; }
+    .number { font-size: 42px; font-weight: 850; color: var(--blue); line-height: 1; margin-bottom: 12px; }
+    .tag { display: inline-block; border-radius: 999px; padding: 7px 11px; background: #eff6ff; color: var(--blue); font-size: 13px; font-weight: 800; }
+    .tag.green { background: var(--green-soft); color: #15803d; }
+    .tag.red { background: var(--red-soft); color: #b91c1c; }
+    .tag.amber { background: var(--amber-soft); color: #a16207; }
+    .title-slide { justify-content: center; background: linear-gradient(135deg, #f8fafc 0%, #eef4ff 62%, #e0e7ff 100%); }
+    .title-slide h1 { max-width: 850px; }
+    .title-meta { display: flex; gap: 12px; margin-top: 32px; }
+    .title-meta .card { min-width: 210px; border: 0; }
+    .objective { height: 100%; display: grid; grid-template-columns: 1.15fr .85fr; gap: 36px; align-items: center; }
+    .scope-ring {
+      width: 430px; height: 430px; border-radius: 50%; margin: auto;
+      background: radial-gradient(circle, #fff 0 20%, var(--blue-soft) 21% 43%, #bfdbfe 44% 45%, #eff6ff 46% 68%, #fff 69%);
+      border: 1px solid #dbeafe; position: relative;
+      box-shadow: 0 30px 60px rgba(37,99,235,.12);
+    }
+    .scope-ring span { position: absolute; font-weight: 850; text-align: center; }
+    .scope-ring .center { left: 145px; top: 184px; width: 140px; font-size: 21px; color: var(--blue); }
+    .scope-ring .top { left: 157px; top: 38px; }
+    .scope-ring .left { left: 40px; top: 275px; }
+    .scope-ring .right { right: 38px; top: 275px; }
+    .matrix { width: 100%; border-collapse: collapse; font-size: 17px; }
+    .matrix th { text-align: left; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .06em; padding: 12px 10px; border-bottom: 2px solid var(--line); }
+    .matrix td { padding: 13px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--blue); }
+    .dot.green { background: var(--green); } .dot.amber { background: var(--amber); }
+    .flow { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+    .flow-node { width: 215px; min-height: 150px; border: 2px solid #bfdbfe; border-radius: 16px; background: #fff; padding: 18px; text-align: center; }
+    .flow-node strong { display: block; font-size: 20px; margin: 8px 0; }
+    .arrow { color: var(--blue); font-size: 34px; font-weight: 300; }
+    .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; align-items: start; }
+    .stage { border-top: 5px solid var(--blue); border-radius: 8px 8px 14px 14px; background: #f8fafc; padding: 16px 14px; min-height: 230px; }
+    .stage:nth-child(2) { border-top-color: var(--amber); }
+    .stage:nth-child(3) { border-top-color: var(--green); }
+    .stage:nth-child(4) { border-top-color: var(--violet); }
+    .stage:nth-child(5) { border-top-color: var(--red); }
+    .stage strong { display: block; font-size: 18px; margin-bottom: 12px; }
+    .stage ul { margin: 0; padding-left: 18px; color: #475569; line-height: 1.55; }
+    .gesture-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .gesture { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+    .gesture .icon { width: 46px; height: 46px; border-radius: 12px; background: #eff6ff; display: grid; place-items: center; color: var(--blue); font-size: 22px; font-weight: 900; }
+    .gesture strong { display: block; margin-bottom: 3px; }
+    .gesture span { color: var(--muted); font-size: 15px; }
+    .review-layout { display: grid; grid-template-columns: 1fr 310px; gap: 24px; }
+    .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .diff-panel { border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-height: 390px; }
+    .node { border: 2px solid #94a3b8; border-radius: 12px; padding: 12px; margin: 8px 0; text-align: center; background: #fff; font-weight: 750; }
+    .node.red { border-color: var(--red); background: var(--red-soft); } .node.green { border-color: var(--green); background: var(--green-soft); } .node.amber { border-color: var(--amber); background: var(--amber-soft); }
+    .summary { border-radius: 14px; background: #0f172a; color: #fff; padding: 20px; }
+    .summary .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0; }
+    .summary .counts div { text-align: center; padding: 10px 4px; border-radius: 10px; }
+    .summary .counts .add { background: #14532d; } .summary .counts .change { background: #78350f; } .summary .counts .remove { background: #7f1d1d; }
+    .checklist { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .check { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+    .check i { width: 22px; height: 22px; border: 2px solid #94a3b8; border-radius: 6px; display: block; }
+    .check strong { display: block; } .check span { color: var(--muted); }
+    .exit { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-top: 15px; }
+    .metric { text-align: center; border: 1px solid var(--line); border-radius: 18px; padding: 28px 18px; }
+    .metric .number { font-size: 50px; }
+    .nav { position: absolute; left: 16px; bottom: 16px; z-index: 20; display: flex; gap: 8px; opacity: 0; transition: opacity .15s; }
+    .deck:hover .nav { opacity: 1; }
+    .nav button { border: 0; width: 42px; height: 42px; border-radius: 50%; background: rgba(15,23,42,.82); color: #fff; font-size: 18px; cursor: pointer; }
+    @media (max-width: 900px) {
+      .slide { padding: 42px 48px 36px; }
+      .slide::after { left: 48px; right: 48px; }
+      .slide-no { right: 48px; }
+      h1 { font-size: 42px; } h2 { font-size: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" id="deck">
+    <section class="slide active title-slide" data-cw-b="slide-1">
+      <div class="kicker" data-cw-b="slide-1-kicker">IT Transformation 2027</div>
+      <h1 data-cw-b="slide-1-title">Diagrammm Rendering<br>Test Plan</h1>
+      <p class="lead" data-cw-b="slide-1-lead">A focused validation plan for rendering, Point &amp; Ask, direct editing and Before / After review.</p>
+      <div class="title-meta">
+        <div class="card" data-cw-b="slide-1-meta-1"><div class="eyebrow">Interactive</div><strong>4 diagram types</strong></div>
+        <div class="card" data-cw-b="slide-1-meta-2"><div class="eyebrow">Render-only</div><strong>15 diagram types</strong></div>
+        <div class="card" data-cw-b="slide-1-meta-3"><div class="eyebrow">Review<br></div><strong>1 end-to-end path</strong></div>
+      </div>
+      <div class="slide-no">01</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-2">
+      <div class="kicker">Test objective</div>
+      <h2 data-cw-b="slide-2-title">One workspace, every diagram surface</h2>
+      <div class="objective">
+        <div data-cw-b="slide-2-copy">
+          <p class="lead">Use the IT Transformation 2027 program as a realistic, shared test dataset across chart types and collaboration modes.</p>
+          <div class="grid-2" style="margin-top:28px">
+            <div class="card blue"><h3>Prove rendering</h3><p>Clean layout and readable labels in light and dark mode.</p></div>
+            <div class="card green"><h3>Prove editing</h3><p>Selections, gestures and undo resolve to precise source changes.</p></div>
+          </div>
+        </div>
+        <div class="scope-ring" data-cw-b="slide-2-scope">
+          <span class="top">Rendering</span>
+          <span class="left">Point &amp; Ask</span>
+          <span class="right">Review</span>
+          <span class="center">Direct editing</span>
+        </div>
+      </div>
+      <div class="slide-no">02</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-3">
+      <div class="kicker">Coverage map</div>
+      <h2 data-cw-b="slide-3-title">Four interactive + fifteen render-only</h2>
+      <div class="grid-2">
+        <div data-cw-b="slide-3-interactive">
+          <h3>Interactive diagrams</h3>
+          <table class="matrix">
+            <thead><tr><th>Type</th><th>Scenario</th><th>Primary test</th></tr></thead>
+            <tbody>
+              <tr><td><span class="dot"></span>Flowchart</td><td>Migration waves</td><td>Select, add, remove</td></tr>
+              <tr><td><span class="dot"></span>Org chart</td><td>Transformation PMO</td><td>Fan-out, connect</td></tr>
+              <tr><td><span class="dot green"></span>Mindmap</td><td>Program scope</td><td>Re-parent, delete subtree</td></tr>
+              <tr><td><span class="dot amber"></span>Kanban</td><td>Steering actions</td><td>Move, rename, add</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div data-cw-b="slide-3-render">
+          <h3>Render-only diagrams</h3>
+          <div class="grid-3">
+            <div class="card">Sequence</div><div class="card">Pie</div><div class="card">Gantt</div>
+            <div class="card">Timeline</div><div class="card">Class</div><div class="card">State</div>
+            <div class="card">ER</div><div class="card">Quadrant</div><div class="card">XY</div>
+            <div class="card">Journey</div><div class="card">Git graph</div><div class="card">Sankey</div>
+            <div class="card">Block</div><div class="card">Packet</div><div class="card">Requirement</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-no">03</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-4">
+      <div class="kicker">Core test gesture</div>
+      <h2 data-cw-b="slide-4-title">A selection becomes a precise Cowork request</h2>
+      <div class="flow" data-cw-b="slide-4-flow">
+        <div class="flow-node"><span class="tag">1</span><strong>Select</strong><p>Click, Shift-click or lasso</p></div>
+        <div class="arrow">&rarr;</div>
+        <div class="flow-node"><span class="tag green">2</span><strong>Identify</strong><p>Ring + contextual actions</p></div>
+        <div class="arrow">&rarr;</div>
+        <div class="flow-node"><span class="tag amber">3</span><strong>Choose</strong><p>Edit, rename, connect or delete</p></div>
+        <div class="arrow">&rarr;</div>
+        <div class="flow-node"><span class="tag red">4</span><strong>Verify</strong><p>Source patch + one undo step</p></div>
+      </div>
+      <div class="card blue" style="margin-top:26px" data-cw-b="slide-4-example">
+        <strong>Cowork pre-fill</strong>
+        <p style="margin-top:8px"><code>#file:05-chart-tester.md:34</code> + selected labels such as Cutover and Hypercare</p>
+      </div>
+      <div class="slide-no">04</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-5">
+      <div class="kicker">Interactive scenario</div>
+      <h2 data-cw-b="slide-5-title">Migration wave pipeline</h2>
+      <div class="pipeline" data-cw-b="slide-5-pipeline">
+        <div class="stage"><strong>Readiness</strong><ul><li>Kick-off</li><li>Assessment</li><li>Go / No-Go</li></ul></div>
+        <div class="stage"><strong>Cutover</strong><ul><li>Cutover weekend</li><li>Smoke tests</li><li>Fail = rollback</li></ul></div>
+        <div class="stage"><strong>Stabilize</strong><ul><li>Hypercare</li><li>Cost harvest</li><li>Wave closed</li></ul></div>
+        <div class="stage"><strong>Advanced features</strong><ul><li>Subgraph</li><li>Edge labels</li><li>Special characters</li></ul></div>
+        <div class="stage"><strong>Editing risks</strong><ul><li>Delete subgraph</li><li>Rename smoke tests</li><li>Colour rollback</li></ul></div>
+      </div>
+      <div class="grid-2" style="margin-top:18px" data-cw-b="slide-5-result">
+        <div class="card green"><strong>Expected</strong><p>Each gesture changes only the targeted Mermaid source.</p></div>
+        <div class="card amber"><strong>Watch</strong><p>Chained arrows, class styles and quoted edge labels preserve validity.</p></div>
+      </div>
+      <div class="slide-no">05</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-6">
+      <div class="kicker">Gesture checklist</div>
+      <h2 data-cw-b="slide-6-title">Validate interaction behavior consistently</h2>
+      <div class="gesture-grid" data-cw-b="slide-6-grid">
+        <div class="gesture"><div class="icon">A</div><div><strong>Click</strong><span>Selection ring and action bar appear</span></div></div>
+        <div class="gesture"><div class="icon">S</div><div><strong>Shift-click</strong><span>Adds to the existing selection</span></div></div>
+        <div class="gesture"><div class="icon">L</div><div><strong>Shift-drag</strong><span>Lasso selects items within the box</span></div></div>
+        <div class="gesture"><div class="icon">P</div><div><strong>Plain drag</strong><span>Pans empty canvas space</span></div></div>
+        <div class="gesture"><div class="icon">+</div><div><strong>Plus handle</strong><span>Add or connect a new step</span></div></div>
+        <div class="gesture"><div class="icon">F2</div><div><strong>Rename</strong><span>Double-click or F2 edits in place</span></div></div>
+        <div class="gesture"><div class="icon">DEL</div><div><strong>Delete</strong><span>Removes node and connected arrows</span></div></div>
+        <div class="gesture"><div class="icon">Z</div><div><strong>Undo</strong><span>One gesture equals one undo step</span></div></div>
+      </div>
+      <div class="slide-no">06</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-7">
+      <div class="kicker">Secondary scenarios</div>
+      <h2 data-cw-b="slide-7-title">Three more interaction patterns</h2>
+      <div class="grid-3" data-cw-b="slide-7-cards">
+        <div class="card blue">
+          <span class="tag">Org</span><h3 style="margin-top:16px">Transformation PMO</h3>
+          <p>Use + on PMO to add a workstream. Drag Security onto Cloud &amp; Infra.</p>
+        </div>
+        <div class="card green">
+          <span class="tag green">Mindmap</span><h3 style="margin-top:16px">Program scope</h3>
+          <p>Drag Endpoint Refresh onto Cloud. Add a Security child. Delete Training Academy.</p>
+        </div>
+        <div class="card violet">
+          <span class="tag" style="background:#ede9fe;color:#6d28d9">Kanban</span><h3 style="margin-top:16px">Steering actions</h3>
+          <p>Move budget approval to Done. Rename a column. Add a card with +.</p>
+        </div>
+      </div>
+      <div class="card amber" style="margin-top:22px" data-cw-b="slide-7-boundary">
+        <strong>Capability boundary</strong>
+        <p style="margin-top:8px">Flowchart, mindmap and kanban support element editing. Every other diagram exposes the whole-block Cowork action.</p>
+      </div>
+      <div class="slide-no">07</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-8">
+      <div class="kicker">Render-only verification</div>
+      <h2 data-cw-b="slide-8-title">Each type gets the same visual quality check</h2>
+      <div class="checklist" data-cw-b="slide-8-checklist">
+        <div class="check"><i></i><div><strong>Renders cleanly</strong><span>No clipping, overlap or missing labels</span></div></div>
+        <div class="check"><i></i><div><strong>Theme ready</strong><span>Readable in light and dark mode</span></div></div>
+        <div class="check"><i></i><div><strong>Camera usable</strong><span>Pan and zoom keep the diagram controllable</span></div></div>
+        <div class="check"><i></i><div><strong>Cowork available</strong><span>Header action pre-fills the whole block</span></div></div>
+        <div class="check"><i></i><div><strong>Code round-trips</strong><span>Code view preserves source and formatting</span></div></div>
+        <div class="check"><i></i><div><strong>Scale checked</strong><span>Complex diagrams remain legible at fit</span></div></div>
+      </div>
+      <div class="slide-no">08</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-9">
+      <div class="kicker">Before / After review</div>
+      <h2 data-cw-b="slide-9-title">The change request creates a visual diff</h2>
+      <div class="review-layout">
+        <div class="diff" data-cw-b="slide-9-diff">
+          <div class="diff-panel">
+            <div class="eyebrow">Before</div>
+            <div class="node">Cutover</div>
+            <div class="node red">Remediate Findings</div>
+            <div class="node">Hypercare</div>
+          </div>
+          <div class="diff-panel">
+            <div class="eyebrow">After</div>
+            <div class="node amber">Regression Tests</div>
+            <div class="node green">Data Validation</div>
+            <div class="node">Hypercare</div>
+          </div>
+        </div>
+        <div class="summary" data-cw-b="slide-9-summary">
+          <div class="eyebrow" style="color:#94a3b8">Change summary</div>
+          <div class="counts">
+            <div class="add"><strong>+1</strong><br>Added</div>
+            <div class="change"><strong>~1</strong><br>Changed</div>
+            <div class="remove"><strong>-1</strong><br>Removed</div>
+          </div>
+          <p>Validate each ring, both diff modes and the source code result.</p>
+        </div>
+      </div>
+      <div class="slide-no">09</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-10">
+      <div class="kicker">Review test command</div>
+      <h2 data-cw-b="slide-10-title">Change the migration pipeline, then review it</h2>
+      <div class="card blue" style="font-size:21px; line-height:1.5" data-cw-b="slide-10-prompt">
+        &ldquo;Rename Smoke Tests to Regression Tests, remove Remediate Findings and add a Data Validation step after Cutover.&rdquo;
+      </div>
+      <div class="grid-4" style="margin-top:22px" data-cw-b="slide-10-modes">
+        <div class="card"><span class="tag">After</span><p style="margin-top:12px">Show proposed state</p></div>
+        <div class="card"><span class="tag green">Before</span><p style="margin-top:12px">Show original state</p></div>
+        <div class="card"><span class="tag amber">Side by side</span><p style="margin-top:12px">Shared pan and zoom</p></div>
+        <div class="card"><span class="tag red">Code diff</span><p style="margin-top:12px">Minimal source patch</p></div>
+      </div>
+      <div class="slide-no">10</div>
+    </section>
+
+    <section class="slide" data-cw-b="slide-11">
+      <div class="kicker">Acceptance criteria</div>
+      <h2 data-cw-b="slide-11-title">Ready when every signal is unambiguous</h2>
+      <div class="exit" data-cw-b="slide-11-metrics">
+        <div class="metric"><div class="number">19</div><strong>Diagram types</strong><p style="color:var(--muted);margin-top:8px">Tested without rendering defects</p></div>
+        <div class="metric"><div class="number">8</div><strong>Core gestures</strong><p style="color:var(--muted);margin-top:8px">Selection through undo</p></div>
+        <div class="metric"><div class="number">1</div><strong>Unified review</strong><p style="color:var(--muted);margin-top:8px">Accept or reject cleanly</p></div>
+      </div>
+      <div class="grid-3" style="margin-top:22px" data-cw-b="slide-11-final">
+        <div class="card green"><h3>Rendering</h3><p>Light, dark and fit modes are legible.</p></div>
+        <div class="card blue"><h3>Collaboration</h3><p>Cowork, edit and undo remain precise.</p></div>
+        <div class="card amber"><h3>Review</h3><p>Changes are identifiable and reversible.</p></div>
+      </div>
+      <div class="slide-no">11</div>
+    </section>
+
+    <nav class="nav" aria-label="Presentation controls">
+      <button type="button" id="prev" aria-label="Previous slide">&larr;</button>
+      <button type="button" id="next" aria-label="Next slide">&rarr;</button>
+    </nav>
+  </main>
+  <script>
+    (() => {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      let index = 0;
+      function show(next) {
+        index = (next + slides.length) % slides.length;
+        slides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+      }
+      document.getElementById('prev').addEventListener('click', () => show(index - 1));
+      document.getElementById('next').addEventListener('click', () => show(index + 1));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') show(index + 1);
+        if (event.key === 'ArrowLeft' || event.key === 'PageUp') show(index - 1);
+        if (event.key === 'Home') show(0);
+        if (event.key === 'End') show(slides.length - 1);
+      });
+    })();
+  </script>
+</body>
+</html>

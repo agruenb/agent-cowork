@@ -141,6 +141,8 @@ export class FolderItem extends vscode.TreeItem {
     switch (fileKind) {
       case 'markdown':
         return new vscode.ThemeIcon('robot');
+      case 'html':
+        return new vscode.ThemeIcon('globe');
       case 'code':
         return new vscode.ThemeIcon('code');
       case 'image':

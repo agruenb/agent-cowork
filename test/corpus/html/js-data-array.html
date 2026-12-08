@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Team Updates</title>
+<style>
+  body { margin: 0; font-family: sans-serif; background: #111827; color: #f9fafb; }
+  header { padding: 2vh 4vw; border-bottom: 1px solid #374151; }
+  #deck .slide { display: none; padding: 8vh 6vw; }
+  #deck .slide.on { display: block; }
+  #deck h2 { font-size: 5vh; }
+</style>
+</head>
+<body>
+  <header><h1>Team Updates</h1><p>Generated from the weekly data feed.</p></header>
+  <div id="deck"></div>
+  <script>
+    const slides = [
+      { title: 'Platform', body: 'Migrated 80 % of services to the new cluster.' },
+      { title: 'Mobile', body: 'Release 3.4 is in review.' },
+      { title: 'Data', body: 'New churn model shipped.' }
+    ];
+    const deck = document.getElementById('deck');
+    slides.forEach((s, i) => {
+      const el = document.createElement('section');
+      el.className = 'slide' + (i === 0 ? ' on' : '');
+      el.innerHTML = '<h2>' + s.title + '</h2><p>' + s.body + '</p>';
+      deck.appendChild(el);
+    });
+    let cur = 0;
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      deck.children[cur].classList.remove('on');
+      cur = (cur + (e.key === 'ArrowRight' ? 1 : deck.children.length - 1)) % deck.children.length;
+      deck.children[cur].classList.add('on');
+    });
+  </script>
+</body>
+</html>

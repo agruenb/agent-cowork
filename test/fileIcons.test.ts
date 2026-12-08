@@ -52,7 +52,8 @@ describe('File Icons and Classification', () => {
       assert.strictEqual(getFileKind('notebook.ipynb'), 'code');
 
       // Web
-      assert.strictEqual(getFileKind('index.html'), 'code');
+      assert.strictEqual(getFileKind('index.html'), 'html');
+      assert.strictEqual(getFileKind('page.htm'), 'html');
       assert.strictEqual(getFileKind('styles.css'), 'code');
       assert.strictEqual(getFileKind('styles.scss'), 'code');
       assert.strictEqual(getFileKind('component.vue'), 'code');
@@ -152,7 +153,7 @@ describe('File Icons and Classification', () => {
 
   describe('getFileWithDotIconUri', () => {
     it('generates dot icons for all file kinds and legacy booleans', () => {
-      const kinds: FileKind[] = ['markdown', 'code', 'image', 'file'];
+      const kinds: FileKind[] = ['markdown', 'html', 'code', 'image', 'file'];
       for (const kind of kinds) {
         const icon = getFileWithDotIconUri(kind, '#2563eb');
         assert.ok(icon, `Icon for ${kind} should be generated`);
@@ -163,6 +164,8 @@ describe('File Icons and Classification', () => {
         assert.ok(svgContent.includes('fill="#2563eb"'), 'Contains color dot');
         if (kind === 'code') {
           assert.ok(svgContent.includes('polyline'), 'Code icon contains brackets');
+        } else if (kind === 'html') {
+          assert.ok(svgContent.includes('<circle cx="12" cy="14.25"'), 'HTML icon contains globe');
         } else if (kind === 'image') {
           assert.ok(svgContent.includes('<circle cx="9.5"'), 'Image icon contains sun');
         } else if (kind === 'markdown') {
@@ -185,6 +188,12 @@ describe('File Icons and Classification', () => {
       const item = new FolderItem(vscode.Uri.file('/workspace/app.ts'), false, extUri);
       assert.ok(item.iconPath);
       assert.ok(item.iconPath.light.fsPath.endsWith('code.svg'));
+    });
+
+    it('assigns globe icon to html files', () => {
+      const item = new FolderItem(vscode.Uri.file('/workspace/deck.html'), false, extUri);
+      assert.ok(item.iconPath);
+      assert.ok(item.iconPath.light.fsPath.endsWith('html.svg'));
     });
 
     it('assigns image icon to image files', () => {

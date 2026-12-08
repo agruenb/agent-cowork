@@ -12,6 +12,9 @@
     "_image": {
       "iconPath": "./image.svg"
     },
+    "_html": {
+      "iconPath": "./html.svg"
+    },
     "_folder": {
       "iconPath": "./folder.svg"
     },
@@ -54,9 +57,9 @@
     "mts": "_code",
     "cts": "_code",
     "tsx": "_code",
-    "html": "_code",
-    "htm": "_code",
-    "xhtml": "_code",
+    "html": "_html",
+    "htm": "_html",
+    "xhtml": "_html",
     "vue": "_code",
     "svelte": "_code",
     "astro": "_code",
@@ -193,7 +196,7 @@
     "typescript": "_code",
     "javascriptreact": "_code",
     "typescriptreact": "_code",
-    "html": "_code",
+    "html": "_html",
     "css": "_code",
     "scss": "_code",
     "less": "_code",

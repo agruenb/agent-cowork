@@ -101,9 +101,9 @@ mindmap
       Collaboration Suite
       Training Academy
         Champions Network
+      NIS2 Readiness
     sec[Security]
       Zero Trust
-      NIS2 Readiness
     FinOps
       Vendor Consolidation
 ```

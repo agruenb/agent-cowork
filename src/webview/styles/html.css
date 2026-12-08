@@ -1,0 +1,190 @@
+/* -------------------------------------------------------------
+   HTML editor: toolbar + the deck rendered in a 16:9 frame
+------------------------------------------------------------- */
+
+body.cw-html-body {
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.cw-html-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+}
+
+.cw-html-toolbar .tb-seg .tb-text-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tb-fg);
+  font-size: 12px;
+}
+
+.cw-html-toolbar .tb-seg .tb-text-btn.is-active {
+  background-color: var(--tb-seg-on);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+
+.cw-review-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cw-review-group[hidden] {
+  display: none;
+}
+
+.cw-html-toolbar .ai-edits-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tb-ink);
+  padding: 0 4px;
+}
+
+/* Backdrop = editor background, matching the active tab and toolbar canvas (white in light mode) */
+.cw-html-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--bg);
+}
+
+.cw-frame-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.cw-frame-box[hidden] {
+  display: none;
+}
+
+.cw-pane-label {
+  display: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.cw-html-stage.is-split .cw-pane-label {
+  display: block;
+}
+
+.cw-frame {
+  display: block;
+  border: 0;
+  background: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 8px 28px rgba(15, 23, 42, 0.14);
+}
+
+/* Hint shown over the page (read-only text, drop with Shift) */
+.cw-html-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: min(560px, 90%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  font-size: 12.5px;
+  line-height: 1.4;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+}
+
+.cw-html-hint[hidden] {
+  display: none;
+}
+
+.cw-html-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 8px 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #f59e0b;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.cw-html-banner[hidden] {
+  display: none;
+}
+
+.cw-html-banner #cw-banner-text {
+  flex: 1;
+}
+
+:where(.vscode-dark, .vscode-high-contrast, .is-dark) .cw-html-banner {
+  background: #422006;
+  border-color: #b45309;
+  color: #fde68a;
+}
+
+/* Present mode: no chrome, the deck fills the whole stage */
+body.is-presenting .cw-html-toolbar,
+body.is-presenting .cw-html-banner {
+  display: none;
+}
+
+body.is-presenting .cw-html-stage {
+  background: #000000;
+}
+
+body.is-presenting .cw-frame {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cw-exit-present {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 6;
+}
+
+.cw-exit-present[hidden] {
+  display: none;
+}
+
+.cw-html-stage:hover .cw-exit-present,
+.cw-exit-present:focus-visible {
+  opacity: 1;
+}

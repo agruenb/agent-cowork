@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Customer Health Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <main class="max-w-5xl mx-auto p-10 space-y-8">
+    <header>
+      <h1 class="text-4xl font-bold tracking-tight">Customer Health</h1>
+      <p class="text-slate-500 mt-2">Snapshot for the week of <time datetime="2026-11-30">30 Nov 2026</time></p>
+    </header>
+    <section class="grid grid-cols-3 gap-6">
+      <div class="rounded-xl bg-white shadow p-6">
+        <div class="text-sm uppercase text-slate-500">Active accounts</div>
+        <div class="text-3xl font-semibold mt-1">1,284</div>
+      </div>
+      <div class="rounded-xl bg-white shadow p-6">
+        <div class="text-sm uppercase text-slate-500">At risk</div>
+        <div class="text-3xl font-semibold mt-1 text-rose-600">37</div>
+      </div>
+      <div class="rounded-xl bg-white shadow p-6">
+        <div class="text-sm uppercase text-slate-500">NPS</div>
+        <div class="text-3xl font-semibold mt-1 text-emerald-600">+46</div>
+      </div>
+    </section>
+    <section class="rounded-xl bg-white shadow p-6">
+      <h2 class="text-xl font-semibold mb-4">Top risks</h2>
+      <table class="w-full text-left">
+        <thead><tr><th class="py-2">Account</th><th>Owner</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td class="py-2">Northwind</td><td>Dana</td><td>Usage down 40 %</td></tr>
+          <tr><td class="py-2">Contoso</td><td>Lee</td><td>Open escalation</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <button class="rounded-lg bg-indigo-600 text-white px-4 py-2"><svg class="inline w-4 h-4" viewBox="0 0 16 16"><path d="M2 8h12" stroke="currentColor"/></svg> Export</button>
+  </main>
+</body>
+</html>

@@ -1,0 +1,6 @@
+body { font-family: system-ui, sans-serif; margin: 0; color: #1f2937; }
+.report { max-width: 840px; margin: 0 auto; padding: 40px; }
+.cover { padding: 48px 32px; background-size: cover; border-radius: 12px; color: #0f172a; }
+.highlight { background: #fef08a; }
+table.budget { border-collapse: collapse; width: 100%; }
+table.budget td, table.budget th { border-bottom: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; }

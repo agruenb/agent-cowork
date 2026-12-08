@@ -6,6 +6,7 @@ import { t, getEffectiveLanguage } from './i18n';
 import { openCoworkTreeView } from './coworkViewManager';
 import { toMarkdownImagePath } from './markdown/imagePath';
 import { isVersionAtLeast } from './utils/vscodeVersion';
+import { getNonce, pickImageFile, replaceDocumentText, resolveChatEdits } from './editorShared';
 
 /**
  * Starting with this VS Code version, an agent's edit can reach the document before
@@ -600,31 +601,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
           lastSyncedText = currentText;
           reviewActive = false;
 
-          const availableCommands = new Set(await vscode.commands.getCommands(true));
-          const candidateCommands = [
-            'chatEditing.acceptFile',
-            'interactiveEditor.accept',
-            'antigravity.agent.accept',
-            'antigravity.chat.accept',
-            'chatEditing.acceptAllFiles',
-          ];
-          for (const cmd of availableCommands) {
-            if (/chatEditing\.accept/i.test(cmd) && !candidateCommands.includes(cmd)) {
-              candidateCommands.push(cmd);
-            }
-          }
-
-          for (const cmd of candidateCommands) {
-            if (availableCommands.has(cmd)) {
-              try {
-                await vscode.commands.executeCommand(cmd, document.uri);
-                console.log(`Agent Cowork: Executed chat accept command '${cmd}'`);
-                break;
-              } catch (err) {
-                console.warn(`Agent Cowork: Error executing '${cmd}':`, err);
-              }
-            }
-          }
+          await resolveChatEdits(document.uri, 'accept');
 
           const config = vscode.workspace.getConfiguration('agentCowork');
           if (config.get<boolean>('autoSave', true) && document.isDirty) {
@@ -641,43 +618,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
           const targetRevertText = baseline;
           reviewActive = false;
 
-          const availableCommands = new Set(await vscode.commands.getCommands(true));
-          const candidateCommands = [
-            'chatEditing.discardFile',
-            'interactiveEditor.discard',
-            'antigravity.agent.discard',
-            'antigravity.chat.discard',
-            'chatEditing.discardAllFiles',
-          ];
-          for (const cmd of availableCommands) {
-            if (/chatEditing\.discard/i.test(cmd) && !candidateCommands.includes(cmd)) {
-              candidateCommands.push(cmd);
-            }
-          }
-
-          for (const cmd of candidateCommands) {
-            if (availableCommands.has(cmd)) {
-              try {
-                await vscode.commands.executeCommand(cmd, document.uri);
-                console.log(`Agent Cowork: Executed chat discard command '${cmd}'`);
-                break;
-              } catch (err) {
-                console.warn(`Agent Cowork: Error executing '${cmd}':`, err);
-              }
-            }
-          }
+          await resolveChatEdits(document.uri, 'discard');
 
           if (document.getText() !== targetRevertText) {
             lastSyncedText = targetRevertText;
-            const edit = new vscode.WorkspaceEdit();
-            const fullRange = new vscode.Range(
-              0,
-              0,
-              document.lineCount,
-              document.lineCount > 0 ? document.lineAt(document.lineCount - 1).range.end.character : 0
-            );
-            edit.replace(document.uri, fullRange, targetRevertText);
-            await vscode.workspace.applyEdit(edit);
+            await replaceDocumentText(document, targetRevertText);
           } else {
             lastSyncedText = targetRevertText;
           }
@@ -968,50 +913,17 @@ function getImageBaseUri(webview: vscode.Webview, document: vscode.TextDocument)
 }
 
 /**
- * Lets the user choose an image file inside the document's folder and returns its path
- * relative to the document, so the link keeps working when the folder is moved.
+ * Lets the user choose an image for the document and returns its path relative to the
+ * document (images outside the document's folder are copied into `assets/` first).
  */
 async function pickImageForDocument(
   document: vscode.TextDocument
 ): Promise<{ src: string; alt: string } | undefined> {
-  if (document.uri.scheme !== 'file') {
+  const picked = await pickImageFile(document);
+  if (!picked) {
     return undefined;
   }
-  const picked = await vscode.window.showOpenDialog({
-    canSelectMany: false,
-    canSelectFiles: true,
-    canSelectFolders: false,
-    defaultUri: vscode.Uri.joinPath(document.uri, '..'),
-    title: t('Bild auswählen'),
-    openLabel: t('Bild auswählen'),
-    filters: { [t('Bilder')]: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'] },
-  });
-  const target = picked?.[0];
-  if (!target) {
-    return undefined;
-  }
-
-  // Only images inside the document's folder tree are allowed, so every stored path stays
-  // a plain downward path and keeps working when the folder is moved.
-  const relative = path.relative(path.dirname(document.uri.fsPath), target.fsPath);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
-    void vscode.window.showWarningMessage(
-      t('Das ausgewählte Bild liegt nicht im selben Ordner wie dieses Dokument. Eingefügte Bilder müssen im selben Ordner oder in einem Unterordner liegen.')
-    );
-    return undefined;
-  }
-  const src = toMarkdownImagePath(relative);
-  const alt = path.basename(target.fsPath, path.extname(target.fsPath));
-  return { src, alt };
-}
-
-function getNonce(): string {
-  let text = '';
-  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  for (let i = 0; i < 32; i++) {
-    text += possible.charAt(Math.floor(Math.random() * possible.length));
-  }
-  return text;
+  return { src: toMarkdownImagePath(picked.relativePath), alt: picked.name };
 }
 
 /**
