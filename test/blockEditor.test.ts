@@ -406,7 +406,7 @@ describe('Block Editor Architecture & Interactions', () => {
 
       // Table wrapper prevents overflow from being hidden so buttons display outside the table
       assert.ok(css.includes('overflow: visible;'));
-      assert.ok(css.includes('padding-top: 48px;'));
+      assert.ok(css.includes('padding-top: 24px;'));
       assert.ok(css.includes('padding-left: 0;'));
       assert.ok(css.includes('padding-right: 0;'));
       assert.ok(!css.includes('overflow: hidden;'));

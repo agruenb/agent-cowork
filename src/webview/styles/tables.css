@@ -5,7 +5,9 @@
   position: relative;
   overflow: visible;
   margin-bottom: 4px;
-  padding-top: 40px;
+  /* Room for the edge-mounted column handle; its delete button may reach into
+     the previous block's bottom margin */
+  padding-top: 24px;
   padding-left: 0;
   padding-right: 0;
   padding-bottom: 8px;
@@ -291,7 +293,62 @@ th.is-delete-target {
   box-shadow: 0 2px 6px var(--primary-selection, rgba(15, 23, 42, 0.25));
 }
 
-/* Drop Indicators during Row/Column Reordering */
+/* Live row/column move: the dragged one is lifted, the others slide aside */
+.editor-table.is-col-dragging th,
+.editor-table.is-col-dragging td,
+.editor-table.is-row-dragging tr {
+  transition: transform 0.15s ease;
+}
+
+/* Collapsed borders belong to the table and would stay put while cells move:
+   during a drag each cell draws its own right/bottom grid line instead (so the
+   lines travel with it) and the table outline draws the outer frame. */
+.editor-table.is-col-dragging,
+.editor-table.is-row-dragging {
+  outline: 1px solid var(--card-border) !important;
+  outline-offset: -1px;
+}
+
+.editor-table.is-col-dragging th,
+.editor-table.is-col-dragging td,
+.editor-table.is-row-dragging th,
+.editor-table.is-row-dragging td {
+  border-color: transparent;
+  box-shadow: inset -1px 0 0 var(--card-border), inset 0 -1px 0 var(--card-border);
+}
+
+.editor-table th.is-drag-source,
+.editor-table td.is-drag-source {
+  position: relative;
+  z-index: 5;
+  transition: none !important;
+  background-color: var(--primary-light, #f1f5f9) !important;
+  outline: 1px solid var(--primary) !important;
+  outline-offset: -1px;
+  box-shadow: -6px 0 10px -6px rgba(15, 23, 42, 0.35), 6px 0 10px -6px rgba(15, 23, 42, 0.35);
+}
+
+.editor-table tr.is-drag-source {
+  position: relative;
+  z-index: 5;
+  transition: none !important;
+}
+
+.editor-table tr.is-drag-source > td,
+.editor-table tr.is-drag-source > th {
+  background-color: var(--primary-light, #f1f5f9) !important;
+  outline: 1px solid var(--primary) !important;
+  outline-offset: -1px;
+  box-shadow: 0 -6px 10px -6px rgba(15, 23, 42, 0.35), 0 6px 10px -6px rgba(15, 23, 42, 0.35);
+}
+
+.table-wrapper.is-table-dragging,
+.table-wrapper.is-table-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Insertion bars shown while hovering a "+" button */
 .table-drop-indicator-row {
   position: absolute;
   height: 3px;

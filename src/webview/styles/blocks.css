@@ -121,8 +121,9 @@
   transform: scale(0.95);
 }
 
+/* Above the table's top edge, clear of the last column's edge-mounted "+" */
 .editor-block-container.widget-block[data-block-type="table"] .block-delete-btn {
-  top: 2px;
+  top: -11px;
   right: 2px;
 }
 

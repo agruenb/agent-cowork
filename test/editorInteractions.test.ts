@@ -39,6 +39,7 @@ import {
   repositionTableControls,
   showDeleteConfirmPopup,
 } from '../src/webview/tableInteractions';
+import { startLiveMove } from '../src/webview/tableInteractions/tableControls';
 
 describe('Editor Interactions', () => {
   let dom: JSDOM;
@@ -1336,7 +1337,7 @@ describe('Editor Interactions', () => {
         document.dispatchEvent(mouseupEvent);
       });
 
-      it('initial row mousedown positions indicator at handle height', () => {
+      it('row drag shows no indicator bar (the row itself moves)', () => {
         const input = '| Col1 |\n| --- |\n| Row 0 |\n| Row 1 |';
         const editor = setupEditor(input);
         const wrapper = editor.querySelector('.table-wrapper') as HTMLElement;
@@ -1344,23 +1345,97 @@ describe('Editor Interactions', () => {
 
         const rowDragBtns = wrapper.querySelectorAll('.table-row-drag-btn') as NodeListOf<HTMLElement>;
         const rowIndicator = wrapper.querySelector('.table-drop-indicator-row') as HTMLElement;
+        const table = wrapper.querySelector('table') as HTMLElement;
 
-        // Click row 1 drag handle
-        const mousedownEvent = new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true });
-        rowDragBtns[1].dispatchEvent(mousedownEvent);
+        rowDragBtns[1].dispatchEvent(new dom.window.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        assert.strictEqual(rowIndicator.style.display, 'none');
+        assert.ok(table.classList.contains('is-row-dragging'));
+        assert.ok(wrapper.querySelectorAll('tbody tr')[1].classList.contains('is-drag-source'));
 
-        assert.strictEqual(rowIndicator.style.display, 'block');
-        assert.ok(rowIndicator.style.top.includes('px'));
-        const indicatorTop = parseFloat(rowIndicator.style.top);
-        const handleTop = parseFloat(rowDragBtns[1].style.top);
-        // Indicator top should be at handle height (within handleTop to handleTop + 18px)
-        assert.ok(
-          indicatorTop >= handleTop && indicatorTop <= handleTop + 18,
-          `Indicator top (${indicatorTop}) should be at handle height (handleTop: ${handleTop})`
-        );
+        document.dispatchEvent(new dom.window.MouseEvent('mouseup', { bubbles: true }));
+        assert.ok(!table.classList.contains('is-row-dragging'));
+        assert.strictEqual(wrapper.querySelectorAll('.is-drag-source').length, 0);
+      });
 
-        const mouseupEvent = new dom.window.MouseEvent('mouseup', { bubbles: true });
-        document.dispatchEvent(mouseupEvent);
+      it('live move slides passed rows/columns aside and reports the target index', () => {
+        const table = document.createElement('table');
+        const els = [0, 1, 2, 3].map(() => document.createElement('div'));
+        const offsets: number[] = [0, 0, 0, 0];
+        const live = startLiveMove({
+          rects: [0, 1, 2, 3].map((i) => ({ start: i * 100, size: 100 })),
+          sourceIdx: 1,
+          table,
+          tableClass: 'is-col-dragging',
+          sourceEls: [els[1]],
+          apply: (i, off) => (offsets[i] = off),
+        });
+        assert.ok(table.classList.contains('is-col-dragging'));
+        assert.ok(els[1].classList.contains('is-drag-source'));
+
+        // Leading (right) edge at 260 passes the middle of column 2 (250) only
+        assert.strictEqual(live.move(60), 60);
+        assert.deepStrictEqual(offsets, [0, 60, -100, 0]);
+
+        // Clamped to the right edge, passes column 3 too
+        assert.strictEqual(live.move(500), 200);
+        assert.deepStrictEqual(offsets, [0, 200, -100, -100]);
+
+        // Clamped to the table edges
+        assert.strictEqual(live.move(-500), -100);
+        assert.deepStrictEqual(offsets, [100, -100, 0, 0]);
+
+        live.move(60);
+        assert.strictEqual(live.end(), 2);
+        assert.deepStrictEqual(offsets, [0, 0, 0, 0]);
+        assert.ok(!table.classList.contains('is-col-dragging'));
+        assert.ok(!els[1].classList.contains('is-drag-source'));
+      });
+
+      it('live move lets a wide column pass a narrower last column', () => {
+        const table = document.createElement('table');
+        const offsets: number[] = [0, 0, 0];
+        // Widths 100, 300 (dragged), 80
+        const live = startLiveMove({
+          rects: [{ start: 0, size: 100 }, { start: 100, size: 300 }, { start: 400, size: 80 }],
+          sourceIdx: 1,
+          table,
+          tableClass: 'is-col-dragging',
+          sourceEls: [],
+          apply: (i, off) => (offsets[i] = off),
+        });
+        assert.strictEqual(live.move(1000), 80);
+        assert.deepStrictEqual(offsets, [0, 80, -300]);
+        assert.strictEqual(live.end(), 2);
+
+        const back = startLiveMove({
+          rects: [{ start: 0, size: 80 }, { start: 80, size: 300 }, { start: 380, size: 100 }],
+          sourceIdx: 1,
+          table,
+          tableClass: 'is-col-dragging',
+          sourceEls: [],
+          apply: (i, off) => (offsets[i] = off),
+        });
+        assert.strictEqual(back.move(-1000), -80);
+        assert.strictEqual(back.end(), 0);
+      });
+
+      it('hovering a "+" button shows the insertion bar on its boundary', () => {
+        const input = '| Col1 | Col2 |\n| --- | --- |\n| A | B |';
+        const editor = setupEditor(input);
+        const wrapper = editor.querySelector('.table-wrapper') as HTMLElement;
+        updateTableControls(wrapper, () => {});
+
+        const insertColBtn = wrapper.querySelector('.col-insert-btn') as HTMLElement;
+        const colBar = wrapper.querySelector('.table-drop-indicator-col') as HTMLElement;
+        insertColBtn.dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+        assert.strictEqual(colBar.style.display, 'block');
+        insertColBtn.dispatchEvent(new dom.window.MouseEvent('mouseleave'));
+        assert.strictEqual(colBar.style.display, 'none');
+
+        const insertRowBtn = wrapper.querySelector('.row-insert-btn') as HTMLElement;
+        const rowBar = wrapper.querySelector('.table-drop-indicator-row') as HTMLElement;
+        insertRowBtn.dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+        assert.strictEqual(rowBar.style.display, 'block');
       });
 
       it('encloses table in .table-scroll-wrapper to isolate horizontal scroll from the document', () => {
@@ -1375,7 +1450,7 @@ describe('Editor Interactions', () => {
         assert.ok(table, 'Table should be inside .table-scroll-wrapper');
       });
 
-      it('keeps row controls fixed in left gutter at negative coordinates', () => {
+      it('keeps row controls on the left table edge', () => {
         const input = '| Col1 | Col2 |\n| --- | --- |\n| A | B |';
         const editor = setupEditor(input);
         const wrapper = editor.querySelector('.table-wrapper') as HTMLElement;
@@ -1387,9 +1462,10 @@ describe('Editor Interactions', () => {
         const rowDelBtn = wrapper.querySelector('.table-row-del-btn') as HTMLElement;
         const insertRowBtn = wrapper.querySelector('.row-insert-btn') as HTMLElement;
 
-        assert.strictEqual(rowDragBtn.style.left, '-28px');
-        assert.strictEqual(rowDelBtn.style.left, '-52px');
-        assert.strictEqual(insertRowBtn.style.left, '-28px');
+        // Handle and "+" sit centered on the table's left edge, delete just outside
+        assert.strictEqual(rowDragBtn.style.left, '-9px');
+        assert.strictEqual(rowDelBtn.style.left, '-31px');
+        assert.strictEqual(insertRowBtn.style.left, '-9px');
       });
     });
   });
