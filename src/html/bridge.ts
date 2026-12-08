@@ -79,6 +79,8 @@ import {
   const verified = new Set<string>();
   let editing: HTMLElement | null = null;
   let selectedImage: HTMLElement | null = null;
+  /** A clicked box that is not edited as text (script-generated text, a mapped container): Cowork target only. */
+  let focusedBox: HTMLElement | null = null;
 
   interface BlockEditState {
     dirty: boolean;
@@ -117,27 +119,55 @@ import {
   // Styles (adopted, so no node is added to the deck's DOM)
   // ---------------------------------------------------------------------------------------
 
-  try {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`
-      html[data-cw-mode="edit"] [data-cw-b]:not([data-cw-ro]):hover { outline: 1.5px dashed rgba(37, 99, 235, 0.6) !important; outline-offset: 3px; cursor: text; }
-      html[data-cw-mode="edit"] [data-cw-b][contenteditable] { outline: 2px solid #2563eb !important; outline-offset: 3px; cursor: text; caret-color: auto; -webkit-user-modify: read-write; user-select: text !important; -webkit-user-select: text !important; }
-      html[data-cw-mode="edit"] [data-cw-img]:not([data-cw-b]):hover { outline: 2px dashed rgba(37, 99, 235, 0.6) !important; outline-offset: 2px; cursor: pointer; }
-      html[data-cw-mode="edit"] [data-cw-img][data-cw-sel] { outline: 3px solid #2563eb !important; outline-offset: 2px; }
-      [data-cw-img][data-cw-drop] { outline: 3px solid #16a34a !important; outline-offset: 2px; }
+  // Outlines and the text selection use the file's tint (--primary / --primary-selection of the
+  // editor), sent by the editor with `theme`; blue until then. Variables live in the adopted sheet.
+  let tint = { primary: '#2563eb', selection: 'rgba(37, 99, 235, 0.22)' };
+  let tinted = false;
+  const sheetCss = () => `
+      :root { --cw-primary: ${tint.primary}; --cw-primary-soft: color-mix(in srgb, ${tint.primary} 60%, transparent); }
+      html[data-cw-mode="edit"] [data-cw-b]:not([data-cw-ro]):not([contenteditable]):not([data-cw-box]):hover { outline: 1.5px dashed var(--cw-primary-soft) !important; outline-offset: 3px; cursor: text; }
+      html[data-cw-mode="edit"] [data-cw-b][contenteditable] { outline: 2px solid var(--cw-primary) !important; outline-offset: 3px; cursor: text; caret-color: auto; -webkit-user-modify: read-write; user-select: text !important; -webkit-user-select: text !important; }
+      html[data-cw-mode="edit"] [data-cw-img]:not([data-cw-b]):hover { outline: 2px dashed var(--cw-primary-soft) !important; outline-offset: 2px; cursor: pointer; }
+      html[data-cw-mode="edit"] [data-cw-img][data-cw-sel] { outline: 3px solid var(--cw-primary) !important; outline-offset: 2px; }
+      [data-cw-img][data-cw-drop] { outline: 3px dashed var(--cw-primary) !important; outline-offset: 2px; }
       html[data-cw-mode="edit"] [data-cw-ro]:hover { cursor: default; }
-    `);
+      html[data-cw-mode="edit"] [data-cw-box] { outline: 2px solid var(--cw-primary) !important; outline-offset: 3px; }
+      html[data-cw-tint] ::selection { background-color: ${tint.selection}; }
+    `;
+  let sheet: CSSStyleSheet | null = null;
+  try {
+    sheet = new CSSStyleSheet();
+    sheet.replaceSync(sheetCss());
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   } catch {
     /* constructable stylesheets unsupported */
   }
+  /** The tinted selection is editor chrome: off while presenting, so the deck looks as it does in a browser. */
+  const applyTintAttr = () => {
+    if (tinted && !presenting) root.setAttribute('data-cw-tint', '');
+    else root.removeAttribute('data-cw-tint');
+  };
+  const setTint = (primary: unknown, selection: unknown) => {
+    const ok = (v: unknown) => typeof v === 'string' && /^[#\w\s(),.%-]+$/.test(v);
+    if (!ok(primary) || !ok(selection)) return;
+    tint = { primary: primary as string, selection: selection as string };
+    tinted = true;
+    try {
+      sheet?.replaceSync(sheetCss());
+    } catch {
+      /* ignore */
+    }
+    applyTintAttr();
+  };
 
   const setMode = (next: 'edit' | 'interact') => {
     mode = next;
     if (mode !== 'edit') {
       endEditing();
       selectImage(null);
+      focusBox(null);
     }
+    reportSelection();
     if (mode === 'edit' && editable && !presenting) root.setAttribute('data-cw-mode', 'edit');
     else root.removeAttribute('data-cw-mode');
   };
@@ -231,6 +261,7 @@ import {
     if (block.ownerDocument.activeElement === block) block.blur();
     post({ type: 'editingState', blockId: null });
     reportFormat();
+    reportSelection();
   };
 
   const scheduleFlush = (block: HTMLElement) => {
@@ -449,6 +480,35 @@ import {
     return null;
   };
 
+  const focusBox = (el: HTMLElement | null) => {
+    if (focusedBox === el) return;
+    focusedBox?.removeAttribute('data-cw-box');
+    focusedBox = el;
+    el?.setAttribute('data-cw-box', '');
+  };
+
+  /** A mapped box under the pointer that is not edited as text (read-only text, containers). */
+  const boxTarget = (target: EventTarget | null): HTMLElement | null => {
+    if (!editable || mode !== 'edit' || presenting || !(target instanceof Element)) return null;
+    const el = target.closest('[data-cw-b], [data-cw-img]') as HTMLElement | null;
+    return el && linesOf(el) ? el : null;
+  };
+
+  const boxLabel = (el: Element): string => {
+    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (text) return text.slice(0, 300);
+    return (el.getAttribute('alt') || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim().slice(0, 300);
+  };
+
+  type Rect = { top: number; bottom: number; left: number; right: number };
+  const rectOf = (r: DOMRect | null | undefined): Rect | null =>
+    r && (r.width > 0 || r.height > 0) ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null;
+
+  /**
+   * Reports what Cowork would be about: the selected text, else the box being edited, the
+   * selected image or the clicked box. `rect` (deck viewport pixels) anchors the floating
+   * Cowork button next to it; `kind` is 'text', 'box' or null (nothing).
+   */
   let selRaf = 0;
   const reportSelection = () => {
     if (selRaf) return;
@@ -457,17 +517,32 @@ import {
       const sel = window.getSelection();
       const text = sel && !sel.isCollapsed ? sel.toString().replace(/\s+/g, ' ').trim().slice(0, 300) : '';
       let lines: [number, number] | null = null;
+      let label = '';
+      let rect: Rect | null = null;
+      let kind: 'text' | 'box' | null = null;
       if (text && sel) {
         const a = linesOf(sel.anchorNode);
         const f = linesOf(sel.focusNode);
         if (a && f) lines = [Math.min(a[0], f[0]), Math.max(a[1], f[1])];
         else lines = a || f;
-      } else if (editing) {
-        lines = linesOf(editing);
-      } else if (selectedImage) {
-        lines = linesOf(selectedImage);
+        if (lines && !presenting) {
+          const range = sel.getRangeAt(0);
+          const rects = range.getClientRects();
+          rect = rectOf(rects.length ? rects[rects.length - 1] : range.getBoundingClientRect());
+          kind = 'text';
+        }
+      } else {
+        const box = editing || selectedImage || focusedBox;
+        if (box) {
+          lines = linesOf(box);
+          label = boxLabel(box);
+          if (lines && !presenting) {
+            rect = rectOf(box.getBoundingClientRect());
+            kind = 'box';
+          }
+        }
       }
-      post({ type: 'selection', text, lines });
+      post({ type: 'selection', text, label, lines, kind: rect ? kind : null, rect });
     });
   };
 
@@ -537,6 +612,7 @@ import {
         if (img) {
           if (type === 'mousedown' || type === 'pointerdown') {
             endEditing();
+            focusBox(null);
             selectImage(img);
             reportSelection();
           }
@@ -547,7 +623,11 @@ import {
         }
         const block = editableBlock(target);
         if (block) {
-          if (type === 'mousedown' || type === 'pointerdown' || type === 'touchstart') startEditing(block);
+          if (type === 'mousedown' || type === 'pointerdown' || type === 'touchstart') {
+            focusBox(null);
+            startEditing(block);
+            reportSelection();
+          }
           if (type === 'click' || type === 'auxclick') e.preventDefault(); // links inside text
           e.stopImmediatePropagation();
           return;
@@ -555,6 +635,8 @@ import {
         if (type === 'mousedown' || type === 'pointerdown') {
           if (editing && !(target instanceof Node && editing.contains(target))) endEditing();
           selectImage(null);
+          focusBox(boxTarget(target));
+          reportSelection();
         }
       },
       true
@@ -714,6 +796,7 @@ import {
       const t = e.target;
       if (t instanceof Element) scrolledElements.add(t);
       reportPosition();
+      reportSelection(); // keeps the floating Cowork button next to its anchor
       if (!syncingScroll && (t === document || t === document.scrollingElement)) {
         const se = document.scrollingElement || document.documentElement;
         const max = Math.max(1, se.scrollHeight - se.clientHeight);
@@ -722,7 +805,13 @@ import {
     },
     true
   );
-  window.addEventListener('hashchange', reportPosition);
+  window.addEventListener('hashchange', () => {
+    reportPosition();
+    reportSelection();
+  });
+  // Slide changes (keys, transitions) move the anchor without a scroll.
+  window.addEventListener('keyup', () => reportSelection(), true);
+  window.addEventListener('transitionend', () => reportSelection(), true);
 
   // Image drag & drop (VS Code needs Shift held to drop into a webview).
   let dropTarget: HTMLElement | null = null;
@@ -803,6 +892,10 @@ import {
       case 'setMode':
         presenting = !!msg.presenting;
         setMode(msg.mode === 'edit' ? 'edit' : 'interact');
+        applyTintAttr();
+        break;
+      case 'theme':
+        setTint(msg.primary, msg.selection);
         break;
       case 'ack':
         onAck(msg.blockId, msg.reqId, msg.nodeMap, msg.hash);

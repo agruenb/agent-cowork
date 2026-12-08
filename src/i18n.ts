@@ -53,6 +53,7 @@ const enTranslations: Record<string, string> = {
   'Im Browser öffnen': 'Open in browser',
   'Mit KI-Agent an dieser Datei zusammenarbeiten (Auswahl wird mitgeschickt)':
     'Cowork with AI Agent on this file (the selection is included)',
+  'Mit KI-Agent an der Auswahl zusammenarbeiten': 'Cowork with AI Agent on the selection',
   'Neu laden': 'Reload',
   'Umschalttaste gedrückt halten, um das Bild abzulegen': 'Hold Shift to drop the image',
   'Die Datei wurde geändert. Neu laden, um die Änderungen zu sehen.': 'The file was changed. Reload to see the changes.',

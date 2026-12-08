@@ -22,6 +22,8 @@ import { getBlockDeleteBtnHtml, renderImage } from '../markdown/parser';
 import { handleCodeButtonClick } from './inlineCode';
 import { getCodeBlockCopyBtnHtml } from './codeCopy';
 import { tWebview, getWebviewLanguage } from './i18n';
+import { flushPendingMarkdownEdit } from './selectionCowork';
+import { coworkMessage } from '../cowork/request';
 import { updateFindWidgetPosition } from './findReplace';
 
 export interface ToolbarHooks {
@@ -660,23 +662,8 @@ export function wireToolbar(hooks: ToolbarHooks): void {
   // Cowork with AI button
   const cowork = document.getElementById('btn-cowork') || coworkBtn;
   cowork?.addEventListener('click', () => {
-    if (state.debounceTimer) {
-      clearTimeout(state.debounceTimer);
-      state.debounceTimer = null;
-      if (!state.hasParseError || state.isRawMode) {
-        state.isInternalChange = true;
-        vscode.postMessage({
-          type: 'edit',
-          text: state.currentMarkdown,
-        });
-        setTimeout(() => {
-          state.isInternalChange = false;
-        }, 150);
-      }
-    }
-    vscode.postMessage({
-      type: 'cowork',
-    });
+    flushPendingMarkdownEdit();
+    vscode.postMessage(coworkMessage());
   });
 
   // Collapse / expand toolbar button

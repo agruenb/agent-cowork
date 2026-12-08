@@ -4,6 +4,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { t } from './i18n';
+import { parseCoworkMessage } from './cowork/request';
 
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'];
 
@@ -131,4 +132,16 @@ export async function pickImageFile(
     return undefined;
   }
   return { relativePath: imported.relativePath, name: path.basename(target.fsPath, path.extname(target.fsPath)) };
+}
+
+/**
+ * Handles a `cowork` message from any editor webview (see `src/cowork/request.ts`): saves the
+ * document so the agent reads what is on screen, then opens the chat with the file reference,
+ * the line range and the prompt. Lines continue the current chat; the whole file starts a new one.
+ */
+export async function handleCoworkMessage(document: vscode.TextDocument, message: Record<string, unknown>): Promise<void> {
+  if (document.isDirty) {
+    await document.save();
+  }
+  await vscode.commands.executeCommand('agent-cowork.coworkWithFile', document.uri, parseCoworkMessage(message));
 }

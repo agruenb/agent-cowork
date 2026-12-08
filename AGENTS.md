@@ -33,6 +33,14 @@ Strategy and roadmap: `docs/diagram-render-quality-strategy.md`.
 - **Layout**: node-and-edge diagrams use the shared engine `src/mermaid/layout/layered.ts` (`layoutLayered` + `routedPath`). Labels and subgraph titles are layout input; never place them afterwards. Measure and wrap text with `wrapLabel` / `labelTextWidth`.
 - **Visual check**: `npx tsx scripts/mermaid-gallery.ts .gallery/after.html` then `npx tsx scripts/mermaid-gallery-shots.ts .gallery/after.html .gallery after` (`.gallery/` is gitignored) and look at the PNGs in light and dark.
 
+## Cowork core (shared by every editor)
+
+Every "Cowork" entry point goes through the same core, so new editors and future Cowork features plug in once:
+
+- **Request** (pure, webview + host): `src/cowork/request.ts`. `coworkMessage({ startLine, endLine, prompt })` builds the `{ type: 'cowork', ... }` message; `parseCoworkMessage` validates it on the host; `selectionPrompt` turns selected text into `Regarding "...":`.
+- **Host**: `handleCoworkMessage(document, message)` in `src/editorShared.ts` (save, then `agent-cowork.coworkWithFile`; lines continue the chat, no lines start a new one). Both editor providers call it; `buildCoworkQuery` appends the prompt to the `#file:` reference.
+- **Floating button**: `src/webview/coworkButton.ts` (`ensureFloatingCoworkButton`, `positionFloatingCoworkButton` below-right of an anchor rect, `hideFloatingCoworkButton`; CSS `.selection-cowork-btn`). Markdown (`selectionCowork.ts`, selected text) and HTML (`htmlEditor.ts`, selected text or clicked box) both use it.
+
 ## Diagram Collaboration (Mermaid)
 
 Implements `docs/visual-collaboration-strategy.md`. No custom markup ever goes into the user's files.
@@ -55,6 +63,8 @@ Implements `docs/html-presentation-implementation-plan.md` (see §3.1 and §14 t
 - **Present mode**: maximize editor group + Zen mode, with `zenMode.centerLayout/showTabs/hideStatusBar` overridden only while presenting and restored afterwards.
 - **Focus**: the deck iframe gets keyboard focus as soon as it is ready and whenever the tab becomes active, so arrow keys navigate without a click.
 - **Toolbar**: labelled Edit / Interact toggle, B/I/S, replace image, present, open in browser, Cowork. No view-source button and no hover hint for script-generated text.
+- **Point & Cowork**: selecting text (both modes) or clicking a box in edit mode (the text being edited, an image, or a read-only mapped box, outlined via `data-cw-box`) shows the shared floating Cowork button next to it. The bridge reports `selection` with `lines`, `text`/`label` and an anchor `rect` in deck pixels (re-reported on scroll, slide keys, transitions); `htmlEditor.ts` maps it through the frame scale and hides it when off-screen, presenting, after sending or on Esc. The request is the box's source lines plus `Regarding "<selected text or box text>":`.
+- **Tint**: outlines (hover, editing, selected image, clicked box, drop target) and the text selection inside the deck use the file's tint like Markdown (`--primary` / `--primary-selection`): `htmlEditor.ts` sends `{ type: 'theme', primary, selection }` to the bridge on ready and on light/dark switches; the bridge keeps them in its adopted stylesheet. The tinted selection is off while presenting.
 - **Icon**: `.html/.htm/.xhtml` are their own file kind (`html` in `src/utils/fileKind.ts`) with the blue globe `resources/icons/html.svg` (icon theme, folder tree, opened-dot icon).
 - **Source mapping** (pure, parse5, host only): `src/html/sourceMap.ts` finds text blocks (`data-cw-b`) and images (`data-cw-img`) and instruments the copy; `src/html/sourcePatch.ts` turns edits into minimal patches that reuse the original source; `src/html/signature.ts` is the structural hash both sides compute to detect script-changed (read-only) text.
 - **Bridge**: `src/html/bridge.ts` (+ DOM helpers in `bridgeCore.ts`, `dist/htmlBridge.js`) runs inside the deck: edit/interact modes, contenteditable on one block at a time, keyboard isolation, B/I/S plans, images, link interception, position save/restore. Outer webview: `src/webview/htmlEditor.ts`, CSS `src/webview/styles/html.css`.

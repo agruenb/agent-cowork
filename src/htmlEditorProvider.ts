@@ -5,6 +5,7 @@ import { t, getEffectiveLanguage } from './i18n';
 import { getOriginalContent, handleOpenLink, isChatSnapshotDocumentFor } from './markdownEditorProvider';
 import {
   getNonce,
+  handleCoworkMessage,
   importImageForDocument,
   isImagePath,
   pickImageFile,
@@ -486,17 +487,9 @@ export class HtmlEditorProvider implements vscode.CustomTextEditorProvider {
         case 'save':
           if (document.isDirty) await document.save();
           break;
-        case 'cowork': {
-          if (document.isDirty) await document.save();
-          const hasLines = typeof message.startLine === 'number' && message.startLine > 0;
-          await vscode.commands.executeCommand('agent-cowork.coworkWithFile', document.uri, {
-            newConversation: !hasLines,
-            startLine: hasLines ? message.startLine : undefined,
-            endLine: hasLines ? message.endLine : undefined,
-            prompt: typeof message.prompt === 'string' ? message.prompt.slice(0, 2000) : undefined,
-          });
+        case 'cowork':
+          await handleCoworkMessage(document, message);
           break;
-        }
         case 'pickImage':
           if (!reviewActive && typeof message.imageId === 'string') await replaceImage(message.imageId, undefined);
           break;

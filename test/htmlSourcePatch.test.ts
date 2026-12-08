@@ -13,7 +13,7 @@ import {
   setStyleDeclaration,
 } from '../src/html/sourcePatch';
 import { rebaseEdit, serveLocation } from '../src/htmlEditorProvider';
-import { selectionPrompt } from '../src/html/prompt';
+import { selectionPrompt } from '../src/cowork/request';
 
 function blockOf(src: string, tag: string, nth = 0): BlockInfo {
   const blocks = [...buildSourceMap(src).blocks.values()].filter((b) => b.tag === tag);

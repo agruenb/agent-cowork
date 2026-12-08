@@ -307,6 +307,70 @@ describe('HTML editor (real VS Code)', function () {
     await s.host("await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');").catch(() => {});
   });
 
+  it('selecting text shows the floating Cowork button next to it, which sends the selection', async () => {
+    const s = vscodeSession();
+    const { outer, deck } = await openHtml('html/one-pager.html', corpus('one-pager.html'));
+    await deck.evaluate(() => {
+      const r = document.createRange();
+      r.selectNodeContents(document.querySelector('caption')!);
+      const sel = getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(r);
+    });
+    await waitFor(async () => outer.evaluate(() => !!document.querySelector('#btn-selection-cowork.is-visible')), 3000, 'floating Cowork button');
+    await s.page.waitForTimeout(300); // fade-in slide
+    // Anchored just below the selection's end (in editor viewport pixels).
+    const [btn, anchor] = await Promise.all([
+      outer.evaluate(() => {
+        const b = document.getElementById('btn-selection-cowork')!.getBoundingClientRect();
+        return { top: b.top, left: b.left };
+      }),
+      deck.evaluate(() => {
+        const rects = getSelection()!.getRangeAt(0).getClientRects();
+        const r = rects[rects.length - 1];
+        return { bottom: r.bottom, right: r.right };
+      }),
+    ]);
+    const frame = await outer.evaluate(() => {
+      const r = document.getElementById('cw-frame-after')!.getBoundingClientRect();
+      return { top: r.top, left: r.left, scale: r.width / 1920 };
+    });
+    assert.ok(Math.abs(btn.top - (frame.top + anchor.bottom * frame.scale + 6)) < 3, `button top ${btn.top}`);
+    assert.ok(Math.abs(btn.left - (frame.left + anchor.right * frame.scale + 4)) < 3, `button left ${btn.left}`);
+
+    await s.host('globalThis.__agentCoworkE2E.lastCoworkQuery = undefined;');
+    await clickButton(outer, 'btn-selection-cowork');
+    const query = await waitFor(async () => s.host<string | null>('return globalThis.__agentCoworkE2E.lastCoworkQuery ?? null'), 5000, 'cowork query');
+    const line = corpus('one-pager.html').split('\n').findIndex((l) => l.includes('<caption>')) + 1;
+    assert.ok(query.includes(`one-pager.html:${line}`), query);
+    assert.ok(/(Regarding|Zu) "Budget nach Bereich \(in Mio\. €\)":/.test(query), query);
+    assert.ok(!(await outer.evaluate(() => !!document.querySelector('#btn-selection-cowork.is-visible'))), 'hidden after sending');
+    await s.host("await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');").catch(() => {});
+  });
+
+  it('clicking a box shows the floating Cowork button next to it, with the box text as context', async () => {
+    const s = vscodeSession();
+    const { outer, deck } = await openHtml('html/one-pager.html', corpus('one-pager.html'));
+    await clickIn(deck, '#ziele h2');
+    await waitFor(async () => outer.evaluate(() => !!document.querySelector('#btn-selection-cowork.is-visible')), 3000, 'floating Cowork button');
+    // The outline uses the file's tint, like the Markdown editor.
+    const primary = await outer.evaluate(() => {
+      const hex = document.body.style.getPropertyValue('--primary').trim();
+      const n = parseInt(hex.slice(1), 16);
+      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+    });
+    assert.strictEqual(await deck.evaluate(() => getComputedStyle(document.querySelector('#ziele h2')!).outlineColor), primary);
+    await s.host('globalThis.__agentCoworkE2E.lastCoworkQuery = undefined;');
+    await clickButton(outer, 'btn-selection-cowork');
+    const query = await waitFor(async () => s.host<string | null>('return globalThis.__agentCoworkE2E.lastCoworkQuery ?? null'), 5000, 'cowork query');
+    const line = corpus('one-pager.html').split('\n').findIndex((l) => l.includes('<h2>1. Ziele</h2>')) + 1;
+    assert.ok(query.includes(`one-pager.html:${line}`), query);
+    assert.ok(/(Regarding|Zu) "1\. Ziele":/.test(query), query);
+    await s.host("await vscode.commands.executeCommand('workbench.action.closeAuxiliaryBar');").catch(() => {});
+    // Clicking outside any box hides it.
+    await s.press('Escape');
+  });
+
   it('Before / After review: reject restores the baseline', async () => {
     const s = vscodeSession();
     const baseline = corpus('scroll-snap.html');

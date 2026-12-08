@@ -1,6 +1,13 @@
 import { serializeBlockElement } from '../markdown/serializer';
 import { state, vscode, getEditorCanvas, getRawTextarea } from './editorState';
 import { tWebview } from './i18n';
+import { coworkMessage } from '../cowork/request';
+import {
+  AnchorRect,
+  ensureFloatingCoworkButton,
+  hideFloatingCoworkButton,
+  positionFloatingCoworkButton,
+} from './coworkButton';
 
 export interface SelectionLineRange {
   startLine: number;
@@ -307,134 +314,58 @@ export function getActiveSelectionLineRange(): SelectionLineRange | null {
 
 let cachedSelectionRange: SelectionLineRange | null = null;
 
+const BUTTON_ID = 'btn-selection-cowork';
+const buttonTitle = () => tWebview('Mit KI-Agent an den ausgewählten Zeilen zusammenarbeiten');
+
 /**
- * Returns or dynamically creates the floating selection Cowork button element.
+ * Returns or dynamically creates the floating selection Cowork button element (shared core:
+ * `coworkButton.ts`).
  */
 export function getSelectionCoworkButton(): HTMLButtonElement | null {
-  if (typeof document === 'undefined') {
-    return null;
-  }
-
-  let btn = document.getElementById('btn-selection-cowork') as HTMLButtonElement | null;
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.id = 'btn-selection-cowork';
-    btn.className = 'selection-cowork-btn';
-    btn.tabIndex = -1;
-    btn.title = tWebview('Mit KI-Agent an den ausgewählten Zeilen zusammenarbeiten');
-    btn.setAttribute('aria-label', 'Cowork');
-    // Same icon and label as the toolbar's Cowork button (icon from the toolbar sprite)
-    btn.innerHTML = '<span>Cowork</span><svg class="tb-icon" aria-hidden="true"><use href="#tb-i-chat"/></svg>';
-    document.body.appendChild(btn);
-  }
-
-  // Ensure listeners are always attached (even if button already existed in static HTML)
-  if (!btn.dataset.wired) {
-    btn.dataset.wired = 'true';
-
-    const preventDef = (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    btn.addEventListener('mousedown', preventDef);
-    btn.addEventListener('pointerdown', preventDef);
-
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      handleCoworkSelectionClick();
-    });
-  }
-
-  return btn;
+  return ensureFloatingCoworkButton({ id: BUTTON_ID, title: buttonTitle(), onClick: handleCoworkSelectionClick });
 }
 
 /**
  * Hides the floating selection Cowork button.
  */
 export function hideSelectionCoworkButton(): void {
-  const btn = document.getElementById('btn-selection-cowork');
-  if (btn) {
-    btn.classList.remove('is-visible');
-    btn.style.display = 'none';
-  }
+  if (typeof document === 'undefined') return;
+  hideFloatingCoworkButton(document.getElementById(BUTTON_ID));
 }
 
 /**
  * Positions the floating Cowork button at the bottom right of the selection.
  */
-export function positionSelectionButton(
-  btn: HTMLButtonElement,
-  rect: { top: number; bottom: number; left: number; right: number }
-): void {
-  if (
-    !rect ||
-    (rect.top === 0 && rect.bottom === 0 && rect.left === 0 && rect.right === 0)
-  ) {
-    hideSelectionCoworkButton();
-    return;
+export function positionSelectionButton(btn: HTMLButtonElement, rect: AnchorRect): void {
+  positionFloatingCoworkButton(btn, rect);
+}
+
+/**
+ * Sends a pending debounced edit right away, so the agent sees what is on screen.
+ */
+export function flushPendingMarkdownEdit(): void {
+  if (!state.debounceTimer) return;
+  clearTimeout(state.debounceTimer);
+  state.debounceTimer = null;
+  if (!state.hasParseError || state.isRawMode) {
+    state.isInternalChange = true;
+    vscode.postMessage({
+      type: 'edit',
+      text: state.currentMarkdown,
+    });
+    setTimeout(() => {
+      state.isInternalChange = false;
+    }, 150);
   }
-
-  btn.style.display = 'inline-flex';
-  btn.style.visibility = 'hidden';
-
-  const btnWidth = btn.offsetWidth || 84;
-  const btnHeight = btn.offsetHeight || 26;
-  btn.style.visibility = 'visible';
-
-  const margin = 8;
-  const windowWidth = typeof window !== 'undefined' ? window.innerWidth : 800;
-  const windowHeight = typeof window !== 'undefined' ? window.innerHeight : 600;
-
-  // Align with bottom-right corner of selection
-  let left = rect.right + 4;
-  if (left + btnWidth > windowWidth - margin) {
-    left = Math.max(margin, windowWidth - btnWidth - margin);
-  }
-  if (left < margin) {
-    left = margin;
-  }
-
-  let top = rect.bottom + 6;
-  if (top + btnHeight > windowHeight - margin) {
-    top = Math.max(margin, rect.top - btnHeight - 6);
-  }
-
-  btn.style.left = `${Math.round(left)}px`;
-  btn.style.top = `${Math.round(top)}px`;
-  btn.classList.add('is-visible');
 }
 
 /**
  * Dispatches a message to VS Code with current selection lines and hides button.
  */
 export function handleCoworkSelectionClick(): void {
-  // Flush any pending debounced edits to ensure document state is synced
-  if (state.debounceTimer) {
-    clearTimeout(state.debounceTimer);
-    state.debounceTimer = null;
-    if (!state.hasParseError || state.isRawMode) {
-      state.isInternalChange = true;
-      vscode.postMessage({
-        type: 'edit',
-        text: state.currentMarkdown,
-      });
-      setTimeout(() => {
-        state.isInternalChange = false;
-      }, 150);
-    }
-  }
-
+  flushPendingMarkdownEdit();
   const lineRange = cachedSelectionRange || getActiveSelectionLineRange();
-  const startLine = lineRange?.startLine;
-  const endLine = lineRange?.endLine;
-
-  vscode.postMessage({
-    type: 'cowork',
-    startLine,
-    endLine,
-  });
-
+  vscode.postMessage(coworkMessage({ startLine: lineRange?.startLine, endLine: lineRange?.endLine }));
   hideSelectionCoworkButton();
   cachedSelectionRange = null;
 }
@@ -443,9 +374,9 @@ export function handleCoworkSelectionClick(): void {
  * Updates tooltip of selection cowork button when language changes.
  */
 export function updateSelectionCoworkButtonLanguage(): void {
-  const btn = document.getElementById('btn-selection-cowork');
+  const btn = document.getElementById(BUTTON_ID);
   if (btn) {
-    btn.title = tWebview('Mit KI-Agent an den ausgewählten Zeilen zusammenarbeiten');
+    btn.title = buttonTitle();
   }
 }
 
@@ -533,7 +464,7 @@ export function wireSelectionCowork(): () => void {
   getSelectionCoworkButton();
 
   const handleMouseDown = (e: MouseEvent) => {
-    const btn = document.getElementById('btn-selection-cowork');
+    const btn = document.getElementById(BUTTON_ID);
     if (btn && (btn === e.target || btn.contains(e.target as Node))) {
       return;
     }

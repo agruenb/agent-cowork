@@ -4,7 +4,13 @@
  * script running inside the deck iframe (src/html/bridge.ts).
  */
 import { getFilenameHue, getWebviewTintShades } from '../theme/colors';
-import { selectionPrompt } from '../html/prompt';
+import { coworkMessage, CoworkRequest, selectionPrompt } from '../cowork/request';
+import {
+  AnchorRect,
+  ensureFloatingCoworkButton,
+  hideFloatingCoworkButton,
+  positionFloatingCoworkButton,
+} from './coworkButton';
 
 declare function acquireVsCodeApi(): {
   postMessage(msg: unknown): void;
@@ -48,7 +54,17 @@ let review = false;
 let presenting = false;
 let editing = false;
 let selectedImage: string | null = null;
-let selection: { text: string; lines: [number, number] | null } = { text: '', lines: null };
+interface DeckSelection {
+  /** Selected text ('' when the target is a box). */
+  text: string;
+  /** Text of the box being edited / clicked (used for the prompt when nothing is selected). */
+  label: string;
+  lines: [number, number] | null;
+  /** What the floating Cowork button is anchored to, in deck viewport pixels (null: no button). */
+  kind: 'text' | 'box' | null;
+  rect: AnchorRect | null;
+}
+let selection: DeckSelection = { text: '', label: '', lines: null, kind: null, rect: null };
 let format: Record<'bold' | 'italic' | 'strike', FormatState> = { bold: 'disabled', italic: 'disabled', strike: 'disabled' };
 
 interface FrameSlot {
@@ -113,7 +129,9 @@ function isDark(): boolean {
   return document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast');
 }
 
+let tintFilename = '';
 function applyTint(filename: string): void {
+  tintFilename = filename;
   const hue = getFilenameHue(filename);
   const dark = isDark();
   const shades = getWebviewTintShades(hue, dark);
@@ -125,7 +143,23 @@ function applyTint(filename: string): void {
     target.classList.add('has-file-tint');
   }
   document.documentElement.classList.toggle('is-dark', dark);
+  tint = { primary: shades.primary, selection: shades.primarySelection };
+  for (const pane of ['after', 'before'] as Pane[]) if (slots[pane].ready) sendTheme(pane);
 }
+
+/** Outlines and text selection inside the deck use the same file tint as the Markdown editor. */
+let tint: { primary: string; selection: string } | null = null;
+function sendTheme(pane: Pane): void {
+  if (tint) toBridge(pane, { type: 'theme', ...tint });
+}
+
+// Light <-> dark theme switch: re-tint the editor and the deck outlines (like the Markdown editor).
+let lastDark = isDark();
+new MutationObserver(() => {
+  if (isDark() === lastDark) return;
+  lastDark = isDark();
+  if (tintFilename) applyTint(tintFilename);
+}).observe(document.body, { attributes: true, attributeFilter: ['class', 'data-vscode-theme-kind'] });
 
 // ---------------------------------------------------------------------------------------
 // Layout: the deck gets a fixed Full HD window, scaled to the largest box that fits
@@ -162,6 +196,7 @@ function layout(): void {
       slot.frame.style.transform = `scale(${scale})`;
     }
   }
+  updateFloatingCowork();
 }
 
 new ResizeObserver(() => layout()).observe(stage);
@@ -207,6 +242,7 @@ function onBridgeReady(pane: Pane, gen: number): void {
   if (gen !== slot.gen) return;
   slot.ready = true;
   toBridge(pane, { type: 'map', gen, map: slot.map });
+  sendTheme(pane);
   sendMode(pane);
   if (pane === 'after' && state.scrolls.length) toBridge(pane, { type: 'restore', scrolls: state.scrolls });
   // Focus the deck right away so arrow keys etc. reach it without a click first.
@@ -324,7 +360,14 @@ function onBridgeMessage(pane: Pane, msg: Record<string, any>): void {
       updateToolbar();
       break;
     case 'selection':
-      selection = { text: String(msg.text || ''), lines: Array.isArray(msg.lines) ? (msg.lines as [number, number]) : null };
+      selection = {
+        text: String(msg.text || ''),
+        label: String(msg.label || ''),
+        lines: Array.isArray(msg.lines) ? (msg.lines as [number, number]) : null,
+        kind: msg.kind === 'text' || msg.kind === 'box' ? msg.kind : null,
+        rect: msg.rect && typeof msg.rect === 'object' ? (msg.rect as AnchorRect) : null,
+      };
+      updateFloatingCowork();
       break;
     case 'position':
       state.hash = String(msg.hash || '');
@@ -368,12 +411,17 @@ function onHostMessage(msg: Record<string, any>): void {
       break;
     case 'setLanguage':
       applyStrings(msg.strings || {}, msg.language);
+      if (floatingBtn) floatingBtn.title = strings.coworkSelectionTitle || '';
       break;
     case 'render': {
       const wasReview = review;
       review = !!msg.review && !!msg.beforeUrl;
       if (review && !wasReview) state.view = 'after';
       hideBanner();
+      if (Number(msg.gen) !== slots.after.gen) {
+        selection = { text: '', label: '', lines: null, kind: null, rect: null };
+        updateFloatingCowork();
+      }
       loadFrame('after', msg.url, Number(msg.gen), msg.map);
       loadFrame('before', review ? msg.beforeUrl : null, Number(msg.gen), msg.beforeMap);
       updateToolbar();
@@ -509,16 +557,75 @@ $('btn-code-changes').addEventListener('click', () => vscode.postMessage({ type:
 $('btn-ai-accept').addEventListener('click', () => vscode.postMessage({ type: 'acceptAiEdits' }));
 $('btn-ai-reject').addEventListener('click', () => vscode.postMessage({ type: 'rejectAiEdits' }));
 
-$('btn-cowork').addEventListener('click', async () => {
-  await flushBridge();
+// ---------------------------------------------------------------------------------------
+// Cowork: toolbar button and the floating button next to the selected text / clicked box
+// (shared core with the Markdown editor: src/cowork/request.ts, ./coworkButton.ts)
+// ---------------------------------------------------------------------------------------
+
+/** What Cowork is about right now: the selection's lines and a `Regarding "...":` prompt. */
+function currentCoworkRequest(): CoworkRequest {
   const lines = selection.lines;
-  vscode.postMessage({
-    type: 'cowork',
-    startLine: lines ? lines[0] : undefined,
-    endLine: lines ? lines[1] : undefined,
-    prompt: lines ? selectionPrompt(selection.text, strings.promptSelection) : undefined,
+  if (!lines) return {};
+  return {
+    startLine: lines[0],
+    endLine: lines[1],
+    prompt: selectionPrompt(selection.text || selection.label, strings.promptSelection) || undefined,
+  };
+}
+
+async function sendCowork(): Promise<void> {
+  const req = currentCoworkRequest();
+  dismissedAnchor = anchorKey();
+  hideFloatingCoworkButton(floatingBtn);
+  await flushBridge();
+  vscode.postMessage(coworkMessage(req));
+}
+
+$('btn-cowork').addEventListener('click', () => void sendCowork());
+
+let floatingBtn: HTMLButtonElement | null = null;
+/** The anchor the user just sent or dismissed (Esc): the button stays away until it changes. */
+let dismissedAnchor = '';
+const anchorKey = () => (selection.kind ? `${selection.kind}|${selection.lines?.join('-')}|${selection.text}|${selection.label}` : '');
+
+/** Converts the anchor from deck pixels to this webview's viewport; null when it is out of view. */
+function anchorOnScreen(rect: AnchorRect): AnchorRect | null {
+  const frame = slots.after.frame;
+  const clip = (frame.parentElement as HTMLElement).getBoundingClientRect();
+  const box = frame.getBoundingClientRect();
+  if (!box.width || !clip.width) return null;
+  const scale = box.width / frameW;
+  const r = {
+    top: box.top + rect.top * scale,
+    bottom: box.top + rect.bottom * scale,
+    left: box.left + rect.left * scale,
+    right: box.left + rect.right * scale,
+  };
+  if (r.bottom < clip.top || r.top > clip.bottom || r.right < clip.left || r.left > clip.right) return null;
+  return {
+    top: Math.max(r.top, clip.top),
+    bottom: Math.min(r.bottom, clip.bottom),
+    left: Math.max(r.left, clip.left),
+    right: Math.min(r.right, clip.right),
+  };
+}
+
+function updateFloatingCowork(): void {
+  const key = anchorKey();
+  if (key !== dismissedAnchor) dismissedAnchor = '';
+  const visible = !presenting && !slots.after.box.hidden && !!selection.rect && !!selection.lines && !!key && key !== dismissedAnchor;
+  const onScreen = visible ? anchorOnScreen(selection.rect!) : null;
+  if (!onScreen) {
+    hideFloatingCoworkButton(floatingBtn);
+    return;
+  }
+  floatingBtn = ensureFloatingCoworkButton({
+    id: 'btn-selection-cowork',
+    title: strings.coworkSelectionTitle || '',
+    onClick: () => void sendCowork(),
   });
-});
+  if (floatingBtn) positionFloatingCoworkButton(floatingBtn, onScreen);
+}
 
 // ---------------------------------------------------------------------------------------
 // Present mode
@@ -557,6 +664,11 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && presenting) {
     e.preventDefault();
     setPresent(false);
+    return;
+  }
+  if (e.key === 'Escape' && selection.kind) {
+    dismissedAnchor = anchorKey();
+    updateFloatingCowork();
   }
 });
 

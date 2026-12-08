@@ -31,6 +31,7 @@ export function htmlEditorStrings(): Record<string, string> {
     exitPresent: t('Präsentation beenden (Esc)'),
     openInBrowser: t('Im Browser öffnen'),
     coworkTitle: t('Mit KI-Agent an dieser Datei zusammenarbeiten (Auswahl wird mitgeschickt)'),
+    coworkSelectionTitle: t('Mit KI-Agent an der Auswahl zusammenarbeiten'),
     reload: t('Neu laden'),
     dropHint: t('Umschalttaste gedrückt halten, um das Bild abzulegen'),
     bannerExternal: t('Die Datei wurde geändert. Neu laden, um die Änderungen zu sehen.'),

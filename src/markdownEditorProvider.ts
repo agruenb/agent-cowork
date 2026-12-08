@@ -6,7 +6,7 @@ import { t, getEffectiveLanguage } from './i18n';
 import { openCoworkTreeView } from './coworkViewManager';
 import { toMarkdownImagePath } from './markdown/imagePath';
 import { isVersionAtLeast } from './utils/vscodeVersion';
-import { getNonce, pickImageFile, replaceDocumentText, resolveChatEdits } from './editorShared';
+import { getNonce, handleCoworkMessage, pickImageFile, replaceDocumentText, resolveChatEdits } from './editorShared';
 
 /**
  * Starting with this VS Code version, an agent's edit can reach the document before
@@ -582,19 +582,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
           }
           break;
         }
-        case 'cowork': {
-          if (document.isDirty) {
-            await document.save();
-          }
-          const hasLines = typeof message.startLine === 'number' && message.startLine > 0;
-          await vscode.commands.executeCommand('agent-cowork.coworkWithFile', document.uri, {
-            newConversation: hasLines ? false : true,
-            startLine: hasLines ? message.startLine : undefined,
-            endLine: hasLines ? message.endLine : undefined,
-            prompt: typeof message.prompt === 'string' ? message.prompt.slice(0, 2000) : undefined,
-          });
+        case 'cowork':
+          await handleCoworkMessage(document, message);
           break;
-        }
         case 'acceptAiEdits': {
           const currentText = document.getText();
           baseline = currentText;

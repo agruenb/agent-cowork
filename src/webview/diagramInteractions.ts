@@ -8,6 +8,7 @@
  *   minimal patches to the mermaid source and then flow through the normal edit + undo path.
  */
 
+import { coworkMessage } from '../cowork/request';
 import {
   DiagramEditResult,
   DiagramEditTarget,
@@ -638,12 +639,7 @@ export function askAgentAboutDiagram(wrapper: HTMLElement, elements: SelectedDia
   const range = elements.length > 0 ? getSelectionSourceRange(elements) : null;
   const lines = getAbsoluteDiagramLines(wrapper, range);
   const prompt = describeDiagramSelection(elements, getWebviewLanguage());
-  vscode.postMessage({
-    type: 'cowork',
-    startLine: lines?.startLine,
-    endLine: lines?.endLine,
-    prompt,
-  });
+  vscode.postMessage(coworkMessage({ startLine: lines?.startLine, endLine: lines?.endLine, prompt }));
 }
 
 // ---------------------------------------------------------------------------
