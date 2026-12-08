@@ -128,7 +128,7 @@ describe('HTML editor (real VS Code)', function () {
 
   before(() => copyAssets());
 
-  it('renders in a sandboxed 16:9 frame: modules, fetch, relative assets, localStorage', async () => {
+  it('renders in a sandboxed Full HD frame (scaled to fit): modules, fetch, relative assets, localStorage', async () => {
     const { outer, deck } = await openHtml('html/module-fetch.html', corpus('module-fetch.html'));
     await waitFor(async () => deck.evaluate(() => (window as any).__deckLoaded === true), 15000, 'module script ran');
     const info = await deck.evaluate(() => ({
@@ -150,7 +150,7 @@ describe('HTML editor (real VS Code)', function () {
     assert.strictEqual(info.storage, 'storage ok');
     assert.ok(info.img > 0, 'relative image loaded');
     assert.ok(/system-ui/.test(info.font), 'relative stylesheet applied');
-    assert.ok(Math.abs(info.w / info.h - 16 / 9) < 0.02, `window is 16:9 (${info.w}x${info.h})`);
+    assert.deepStrictEqual([info.w, info.h], [1920, 1080], 'deck window is Full HD');
     assert.strictEqual(info.canReachParent, false, 'deck cannot reach the editor webview');
     // Script-filled text is read-only, static text is editable.
     const flags = await deck.evaluate(() => ({
@@ -170,9 +170,9 @@ describe('HTML editor (real VS Code)', function () {
     await waitFor(async () => (await deck.evaluate(() => location.hash)) !== before, 3000, 'arrow key moved to the next slide');
   });
 
-  it('present mode fills the screen edge to edge (no letterbox gaps)', async () => {
+  it('present mode shows the Full HD deck as large as the screen allows', async () => {
     const s = vscodeSession();
-    const { outer } = await openHtml('html/demo-deck.html', fs.readFileSync(path.join(REPO_ROOT, 'docs/demo-folder/it-transformation-27/05-chart-tester-presentation.html'), 'utf8'));
+    const { outer, deck } = await openHtml('html/demo-deck.html', fs.readFileSync(path.join(REPO_ROOT, 'docs/demo-folder/it-transformation-27/05-chart-tester-presentation.html'), 'utf8'));
     await s.page.waitForTimeout(500);
     const shots = process.env.HTML_SHOTS_DIR;
     if (shots) await s.screenshot(path.join(shots, 'edit.png'));
@@ -183,11 +183,23 @@ describe('HTML editor (real VS Code)', function () {
     const geo = await outer.evaluate(() => {
       const st = document.getElementById('cw-stage')!.getBoundingClientRect();
       const fr = document.getElementById('cw-frame-after')!.getBoundingClientRect();
-      return { sw: st.width, sh: st.height, fw: fr.width, fh: fr.height, vw: innerWidth, vh: innerHeight };
+      return { sw: st.width, sh: st.height, fw: fr.width, fh: fr.height };
     });
-    assert.ok(geo.fw >= geo.sw - 2 && geo.fh >= geo.sh - 2, `frame fills the stage (${JSON.stringify(geo)})`);
+    const fills = Math.abs(geo.fw - geo.sw) <= 2 || Math.abs(geo.fh - geo.sh) <= 2;
+    assert.ok(fills && geo.fw <= geo.sw + 2 && geo.fh <= geo.sh + 2, `frame fits the stage on one side (${JSON.stringify(geo)})`);
+    assert.ok(Math.abs(geo.fw / geo.fh - 16 / 9) < 0.01, '16:9 on screen');
+    assert.deepStrictEqual(await deck.evaluate(() => [innerWidth, innerHeight]), [1920, 1080], 'deck still sees Full HD');
     await s.page.keyboard.press('Escape');
     await waitFor(async () => outer.evaluate(() => !document.body.classList.contains('is-presenting')), 5000, 'left present mode');
+  });
+
+  it('selects an image with a click through the scaled frame', async () => {
+    const { outer, deck } = await openHtml('html/module-fetch.html', corpus('module-fetch.html'));
+    await waitFor(async () => deck.evaluate(() => (document.querySelector('img') as HTMLImageElement).naturalWidth > 0), 10000, 'image loaded');
+    const scale = await outer.evaluate(() => document.getElementById('cw-frame-after')!.getBoundingClientRect().width / 1920);
+    assert.ok(scale < 1, `frame is scaled down (${scale})`);
+    await clickIn(deck, 'img');
+    await waitFor(async () => outer.evaluate(() => !(document.getElementById('btn-replace-image') as HTMLButtonElement).disabled), 3000, 'image selected');
   });
 
   it('runs CDN libraries like a browser (reveal.js, Chart.js, Tailwind)', async () => {

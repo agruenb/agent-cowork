@@ -12,7 +12,7 @@ agent.
 |---|---|
 | **Format** | No conventions. Any HTML an agent produces must open: reveal.js, custom JS navigation, scroll-snap, one long page, Tailwind or Chart.js from a CDN. |
 | **JavaScript** | Always runs, inside a sandbox. |
-| **Viewport** | The HTML is rendered in a 4:3 frame fitted into the editor. The frame's pixel size is the document's window size (`innerWidth` / `innerHeight`), so responsive decks lay themselves out naturally. No CSS scaling. Other aspect ratios come later as an option. |
+| **Viewport** | The HTML always gets a Full HD window (1920x1080 CSS px), and the frame is scaled with a CSS transform to fit the editor, so the deck looks like on a real screen at every editor size and in present mode. (Revised: originally a 4:3 frame without scaling.) |
 | **Which files** | Every `*.html` / `*.htm` opens in this editor by default. "Open as text" stays available. |
 | **Text editing** | All text that comes from the file can be edited or cleared. Text created by scripts (charts, templated slides) is read-only. |
 | **Formatting** | Bold / italic / strikethrough can be toggled, whether they come from tags (`<b>`, `<strong>`, `<em>`, `<i>`, `<s>`, `<del>`) or from CSS. Where it gets complicated (nested inherited styles, classes shared by many elements), the toggle is disabled. |
@@ -32,7 +32,7 @@ agent.
 flowchart LR
   F[(deck.html)] --> H[Extension host: HtmlEditorProvider]
   H -->|parse5 with source locations| I[Instrumented copy<br/>data-cw-* attributes + bridge script]
-  I --> W[Editor webview<br/>toolbar, 4:3 frame]
+  I --> W[Editor webview<br/>toolbar, Full HD frame scaled to fit]
   W --> S[Sandboxed iframe<br/>runs deck JS + bridge]
   S -->|edit ops, selection| W
   W -->|htmlEdit / cowork / pickImage| H
@@ -47,7 +47,7 @@ flowchart LR
 | `src/html/sourceMap.ts` | Parses with `parse5` (`sourceCodeLocationInfo: true`). Finds **text blocks** and assigns stable IDs. Builds the instrumented copy. Pure and unit-testable. |
 | `src/html/sourcePatch.ts` | Turns edit operations into minimal text patches on the source (text change, wrap/unwrap a format tag, change an inline `style`, change `img src`). Pure and unit-testable. |
 | `src/html/bridge.ts` | Script injected into the iframe (own esbuild entry, `dist/htmlBridge.js`). Editing, keyboard isolation, selection, link interception, position save/restore. |
-| `src/webview/htmlEditor.ts` | Outer webview: toolbar, 4:3 frame, iframe host, Before / After, present mode. Own esbuild entry `dist/htmlEditor.js`. CSS in `src/webview/styles/html.css`, imported by `index.css`. |
+| `src/webview/htmlEditor.ts` | Outer webview: toolbar, scaled Full HD frame, iframe host, Before / After, present mode. Own esbuild entry `dist/htmlEditor.js`. CSS in `src/webview/styles/html.css`, imported by `index.css`. |
 | `test/html*.test.ts`, `test/corpus/html/` | Unit tests and a corpus of real agent-generated HTML. |
 
 ### 2.2 `package.json`

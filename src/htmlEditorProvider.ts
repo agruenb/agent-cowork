@@ -24,8 +24,12 @@ import {
 } from './html/sourcePatch';
 import { htmlEditorStrings } from './html/strings';
 
-/** Aspect ratio of the rendered frame (width / height). Later: setting agentCowork.html.aspectRatio. */
-export const FRAME_ASPECT = 16 / 9;
+/**
+ * The deck always gets a Full HD window (CSS pixels) and the webview scales the frame to fit,
+ * so it looks the same at every editor size and in present mode.
+ */
+export const FRAME_WIDTH = 1920;
+export const FRAME_HEIGHT = 1080;
 
 /** Read-only text of the baseline ("Before") version, for VS Code's text diff. */
 class BaselineContentProvider implements vscode.TextDocumentContentProvider {
@@ -87,7 +91,7 @@ export function rebaseEdit(renderedText: string, currentText: string, edit: Text
 }
 
 /**
- * Custom editor for `*.html` / `*.htm`: renders the file in a sandboxed 16:9 frame, lets the
+ * Custom editor for `*.html` / `*.htm`: renders the file in a sandboxed Full HD frame scaled to fit, lets the
  * user edit its text in place and writes minimal patches back. See
  * docs/html-presentation-implementation-plan.md.
  */
@@ -224,7 +228,8 @@ export class HtmlEditorProvider implements vscode.CustomTextEditorProvider {
         language: getEffectiveLanguage(),
         strings: htmlEditorStrings(),
         filename: path.basename(document.uri.path),
-        aspect: FRAME_ASPECT,
+        frameWidth: FRAME_WIDTH,
+        frameHeight: FRAME_HEIGHT,
         origin,
       });
       render();
@@ -670,11 +675,15 @@ export class HtmlEditorProvider implements vscode.CustomTextEditorProvider {
     <div id="cw-stage" class="cw-html-stage">
       <div class="cw-frame-box" data-pane="after">
         <div class="cw-pane-label" data-l10n="after">${esc(s.after)}</div>
-        <iframe id="cw-frame-after" class="cw-frame" title="${esc(filename)}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
+        <div class="cw-frame-clip">
+          <iframe id="cw-frame-after" class="cw-frame" title="${esc(filename)}" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" allow="autoplay; clipboard-read; clipboard-write; fullscreen"></iframe>
+        </div>
       </div>
       <div class="cw-frame-box" data-pane="before" hidden>
         <div class="cw-pane-label" data-l10n="before">${esc(s.before)}</div>
-        <iframe id="cw-frame-before" class="cw-frame" title="${esc(filename)}" sandbox="allow-scripts allow-same-origin allow-forms" allow="autoplay"></iframe>
+        <div class="cw-frame-clip">
+          <iframe id="cw-frame-before" class="cw-frame" title="${esc(filename)}" sandbox="allow-scripts allow-same-origin allow-forms" allow="autoplay"></iframe>
+        </div>
       </div>
       <div id="cw-hint" class="cw-html-hint" hidden></div>
       <button id="btn-exit-present" class="cw-exit-present" tabindex="-1" title="${esc(s.exitPresent)}" data-l10n-title="exitPresent" hidden><svg class="tb-icon"><use href="#tb-i-exit"/></svg></button>

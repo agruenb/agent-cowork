@@ -1,5 +1,5 @@
 /**
- * HTML editor webview: toolbar, the 16:9 frame(s) that render the deck, Before / After
+ * HTML editor webview: toolbar, the Full HD frame(s) (scaled to fit) that render the deck, Before / After
  * review and present mode. Relays messages between the extension host and the bridge
  * script running inside the deck iframe (src/html/bridge.ts).
  */
@@ -40,7 +40,9 @@ const state: SavedState = {
 const persist = () => vscode.setState(state);
 
 let strings: Record<string, string> = {};
-let aspect = 16 / 9;
+/** The deck's window size in CSS pixels; the frame is scaled to fit the stage. */
+let frameW = 1920;
+let frameH = 1080;
 let frameOrigin = '';
 let review = false;
 let presenting = false;
@@ -126,7 +128,7 @@ function applyTint(filename: string): void {
 }
 
 // ---------------------------------------------------------------------------------------
-// Layout: the largest 16:9 box that fits
+// Layout: the deck gets a fixed Full HD window, scaled to the largest box that fits
 // ---------------------------------------------------------------------------------------
 
 function visiblePanes(): Pane[] {
@@ -143,19 +145,21 @@ function layout(): void {
   const W = stage.clientWidth - pad * 2;
   const H = stage.clientHeight - pad * 2 - labelSpace;
   const each = (W - gap * (panes.length - 1)) / panes.length;
-  // Presenting: the deck gets the whole screen and scales itself, as in a browser.
-  let w = presenting ? W : Math.max(40, Math.min(each, H * aspect));
-  let h = presenting ? H : w / aspect;
-  w = Math.floor(w);
-  h = Math.floor(h);
+  const scale = Math.max(0.05, Math.min(each / frameW, H / frameH));
+  const w = Math.floor(frameW * scale);
+  const h = Math.floor(frameH * scale);
   stage.classList.toggle('is-split', panes.length > 1);
   for (const pane of ['after', 'before'] as Pane[]) {
     const slot = slots[pane];
     const show = panes.includes(pane);
     slot.box.hidden = !show;
     if (show) {
-      slot.frame.style.width = `${w}px`;
-      slot.frame.style.height = `${h}px`;
+      const clip = slot.frame.parentElement as HTMLElement;
+      clip.style.width = `${w}px`;
+      clip.style.height = `${h}px`;
+      slot.frame.style.width = `${frameW}px`;
+      slot.frame.style.height = `${frameH}px`;
+      slot.frame.style.transform = `scale(${scale})`;
     }
   }
 }
@@ -355,7 +359,8 @@ function onBridgeMessage(pane: Pane, msg: Record<string, any>): void {
 function onHostMessage(msg: Record<string, any>): void {
   switch (msg.type) {
     case 'init':
-      aspect = Number(msg.aspect) || aspect;
+      frameW = Number(msg.frameWidth) || frameW;
+      frameH = Number(msg.frameHeight) || frameH;
       frameOrigin = String(msg.origin || '');
       applyStrings(msg.strings || {}, msg.language);
       applyTint(String(msg.filename || ''));

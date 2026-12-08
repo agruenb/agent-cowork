@@ -1,5 +1,5 @@
 /* -------------------------------------------------------------
-   HTML editor: toolbar + the deck rendered in a 16:9 frame
+   HTML editor: toolbar + the deck rendered in a Full HD frame, scaled to fit
 ------------------------------------------------------------- */
 
 body.cw-html-body {
@@ -88,12 +88,23 @@ body.cw-html-body {
   display: block;
 }
 
-.cw-frame {
-  display: block;
-  border: 0;
+/* The clip has the on-screen size; the iframe inside keeps its 1920x1080 window and is scaled. */
+.cw-frame-clip {
+  position: relative;
+  overflow: hidden;
   background: #ffffff;
   border-radius: 4px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 8px 28px rgba(15, 23, 42, 0.14);
+}
+
+.cw-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  background: #ffffff;
+  transform-origin: 0 0;
 }
 
 /* Hint shown over the page (read-only text, drop with Shift) */
@@ -146,17 +157,23 @@ body.cw-html-body {
   color: #fde68a;
 }
 
-/* Present mode: no chrome, the deck fills the whole stage */
+/* Present mode: no chrome, the scaled deck fills the stage, theme-colored bars */
 body.is-presenting .cw-html-toolbar,
 body.is-presenting .cw-html-banner {
   display: none;
 }
 
+/* Bars around the deck follow the theme: light in light mode, black in dark mode */
 body.is-presenting .cw-html-stage {
+  background: var(--bg);
+}
+
+:where(.vscode-dark, .vscode-high-contrast, .is-dark) body.is-presenting .cw-html-stage,
+body.is-presenting:where(.vscode-dark, .vscode-high-contrast) .cw-html-stage {
   background: #000000;
 }
 
-body.is-presenting .cw-frame {
+body.is-presenting .cw-frame-clip {
   border-radius: 0;
   box-shadow: none;
 }
@@ -172,12 +189,17 @@ body.is-presenting .cw-frame {
   height: 32px;
   border: 0;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--text, #0f172a);
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.2s ease;
   z-index: 6;
+}
+
+:where(.vscode-dark, .vscode-high-contrast, .is-dark) .cw-exit-present {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .cw-exit-present[hidden] {

@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101c33">
+  <title>IT Transformation 2026–2027 | Management Roadmap</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64748b;
+      --line: #dce4ee;
+      --paper: #fff;
+      --canvas: #edf2f7;
+      --navy: #101c33;
+      --blue: #2870d8;
+      --blue-soft: #eaf2ff;
+      --teal: #0e8a82;
+      --teal-soft: #e6f5f2;
+      --gold: #bd7d15;
+      --gold-soft: #fff4dc;
+      --purple: #7654bd;
+      --purple-soft: #f1edfb;
+      --red: #bd4d4d;
+      --red-soft: #fff0ef;
+      --slide-w: 1920;
+      --slide-h: 1080;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body {
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Inter, Aptos, "Segoe UI", Arial, sans-serif;
+    }
+    button { font: inherit; }
+    .deck {
+      position: relative;
+      width: min(100vw, 177.7778vh);
+      height: min(100vh, 56.25vw);
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: var(--paper);
+      box-shadow: 0 28px 80px rgba(16, 28, 51, .18);
+    }
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 6.2% 7.1% 6%;
+      background: var(--paper);
+    }
+    .slide.active { display: flex; }
+    .slide::after {
+      position: absolute;
+      right: 7.1%;
+      bottom: 4.7%;
+      left: 7.1%;
+      height: 1px;
+      background: var(--line);
+      content: "";
+    }
+    .eyebrow {
+      margin: 0 0 18px;
+      color: var(--blue);
+      font-size: clamp(11px, 1vw, 19px);
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      max-width: 1050px;
+      margin-bottom: 24px;
+      font-size: clamp(42px, 5.2vw, 100px);
+      line-height: .99;
+      letter-spacing: -.055em;
+    }
+    h2 {
+      margin-bottom: 38px;
+      font-size: clamp(30px, 3.2vw, 62px);
+      line-height: 1.05;
+      letter-spacing: -.04em;
+    }
+    h3 {
+      margin-bottom: 12px;
+      font-size: clamp(17px, 1.55vw, 30px);
+      line-height: 1.15;
+      letter-spacing: -.02em;
+    }
+    p, li { font-size: clamp(14px, 1.22vw, 23px); line-height: 1.45; }
+    .lead {
+      max-width: 1010px;
+      margin-bottom: 0;
+      color: #53647b;
+      font-size: clamp(18px, 1.65vw, 32px);
+      line-height: 1.42;
+    }
+    .footer {
+      position: absolute;
+      z-index: 2;
+      right: 7.1%;
+      bottom: 2.45%;
+      left: 7.1%;
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: clamp(10px, .75vw, 15px);
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      width: fit-content;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 9px 15px;
+      background: #fff;
+      color: var(--ink);
+      font-size: clamp(11px, .92vw, 18px);
+      font-weight: 750;
+    }
+    .pill .dot, .status-dot {
+      width: 10px;
+      height: 10px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--teal);
+    }
+    .grid { display: grid; gap: 20px; }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 25px 27px;
+      background: #fff;
+    }
+    .card.blue { border-color: #c9dbfb; background: var(--blue-soft); }
+    .card.teal { border-color: #c5e7e1; background: var(--teal-soft); }
+    .card.gold { border-color: #f2dfb6; background: var(--gold-soft); }
+    .card.purple { border-color: #ddd4f3; background: var(--purple-soft); }
+    .card.dark { border-color: #243751; background: var(--navy); color: #fff; }
+    .card p:last-child { margin-bottom: 0; }
+    .card .small { color: var(--muted); font-size: clamp(12px, .95vw, 18px); }
+    .big-number {
+      margin: 0 0 8px;
+      color: var(--blue);
+      font-size: clamp(38px, 4vw, 76px);
+      font-weight: 850;
+      letter-spacing: -.06em;
+      line-height: 1;
+    }
+    .label {
+      color: var(--muted);
+      font-size: clamp(12px, .95vw, 18px);
+      font-weight: 700;
+    }
+    .cover {
+      justify-content: center;
+      background:
+        radial-gradient(ellipse at 82% 25%, rgba(64, 129, 219, .25), transparent 34%),
+        linear-gradient(120deg, #101c33 0%, #142848 62%, #183a60 100%);
+      color: #fff;
+    }
+    .cover::after { background: rgba(255,255,255,.18); }
+    .cover .eyebrow { color: #8ab8ff; }
+    .cover h1 { max-width: 1180px; }
+    .cover .lead { max-width: 980px; color: #c6d3e5; }
+    .cover-meta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 46px; }
+    .cover-meta .pill {
+      border-color: rgba(255,255,255,.18);
+      background: rgba(255,255,255,.08);
+      color: #e6edf7;
+    }
+    .cover .footer { color: #b6c4d7; }
+    .cover-mark {
+      position: absolute;
+      right: 8%;
+      bottom: 18%;
+      width: 27%;
+      aspect-ratio: 1;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(53,132,226,.34) 0 17%, transparent 18% 33%, rgba(255,255,255,.08) 34% 35%, transparent 36% 56%, rgba(255,255,255,.06) 57% 58%, transparent 59%);
+    }
+    .cover-mark::before, .cover-mark::after {
+      position: absolute;
+      inset: 18%;
+      border: 1px solid rgba(138,184,255,.28);
+      border-radius: 50%;
+      content: "";
+    }
+    .cover-mark::after { inset: 37%; border-color: rgba(138,184,255,.45); }
+    .status-banner {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin: -10px 0 30px;
+      border-left: 5px solid var(--gold);
+      border-radius: 0 12px 12px 0;
+      padding: 15px 20px;
+      background: #fff8e9;
+      color: #6f501b;
+      font-size: clamp(14px, 1.15vw, 22px);
+      font-weight: 700;
+    }
+    .status-banner .status-dot { background: var(--gold); }
+    .phase-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .phase-card {
+      position: relative;
+      min-height: 310px;
+      border: 1px solid var(--line);
+      border-top: 7px solid var(--blue);
+      border-radius: 15px;
+      padding: 23px 22px;
+      background: #fff;
+    }
+    .phase-card:nth-child(2) { border-top-color: var(--teal); }
+    .phase-card:nth-child(3) { border-top-color: var(--purple); }
+    .phase-card:nth-child(4) { border-top-color: var(--gold); }
+    .phase-card .phase-no {
+      margin-bottom: 18px;
+      color: var(--muted);
+      font-size: clamp(11px, .88vw, 17px);
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .phase-card .period {
+      display: block;
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: clamp(12px, .95vw, 18px);
+      font-weight: 700;
+    }
+    .phase-card ul { margin: 0; padding-left: 20px; color: #46566d; }
+    .phase-card li { margin-bottom: 9px; font-size: clamp(12px, 1vw, 19px); }
+    .timeline-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 22px;
+    }
+    .month-row, .timeline-row {
+      display: grid;
+      grid-template-columns: 220px repeat(14, minmax(0, 1fr));
+      align-items: center;
+      gap: 7px;
+    }
+    .month-row { color: var(--muted); font-size: clamp(10px, .76vw, 15px); font-weight: 800; text-align: center; }
+    .month-row .months { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(14, 1fr); gap: 7px; }
+    .timeline-name { font-size: clamp(12px, .95vw, 18px); font-weight: 750; line-height: 1.2; }
+    .timeline-grid {
+      grid-column: 2 / -1;
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      align-items: center;
+      min-height: 36px;
+      border-left: 1px solid var(--line);
+      background: repeating-linear-gradient(90deg, transparent 0 calc(7.1429% - 1px), #e8edf3 calc(7.1429% - 1px) 7.1429%);
+    }
+    .bar {
+      height: 22px;
+      border-radius: 6px;
+      background: var(--blue);
+    }
+    .bar.teal { background: var(--teal); }
+    .bar.purple { background: var(--purple); }
+    .bar.gold { background: var(--gold); }
+    .milestone-line {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-height: 22px;
+      border-radius: 6px;
+      padding: 3px 8px;
+      background: #eef3f8;
+      color: #4a5b72;
+      font-size: clamp(9px, .7vw, 13px);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .milestone-line::before {
+      position: absolute;
+      top: -5px;
+      left: 0;
+      width: 11px;
+      height: 11px;
+      transform: rotate(45deg);
+      background: var(--gold);
+      content: "";
+    }
+    .milestone-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; }
+    .milestone {
+      display: grid;
+      grid-template-columns: 60px minmax(0, 1fr) 135px;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      border-bottom: 1px solid var(--line);
+      padding: 12px 0;
+    }
+    .milestone-id {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-size: clamp(11px, .85vw, 16px);
+      font-weight: 850;
+    }
+    .milestone strong { display: block; font-size: clamp(12px, 1vw, 19px); line-height: 1.25; }
+    .milestone .owner { display: block; margin-top: 4px; color: var(--muted); font-size: clamp(10px, .78vw, 15px); }
+    .milestone .when { color: var(--muted); font-size: clamp(10px, .82vw, 16px); font-weight: 750; text-align: right; }
+    .state {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: fit-content;
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: #e8f5ee;
+      color: #26734b;
+      font-size: clamp(10px, .76vw, 14px);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .state.planned { background: #eef2f6; color: #59697e; }
+    .state.progress { background: #fff2d6; color: #8a5e12; }
+    .state .status-dot { width: 7px; height: 7px; }
+    .state.planned .status-dot { background: #8190a3; }
+    .state.progress .status-dot { background: var(--gold); }
+    .gate-list { display: grid; gap: 13px; }
+    .gate {
+      display: grid;
+      grid-template-columns: 44px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .gate-number {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-size: 16px;
+      font-weight: 850;
+    }
+    .gate strong { display: block; margin-bottom: 4px; font-size: clamp(13px, 1.05vw, 20px); }
+    .gate span { display: block; color: var(--muted); font-size: clamp(11px, .88vw, 17px); line-height: 1.35; }
+    .focus-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .focus {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 15px;
+      align-items: start;
+    }
+    .focus-icon {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--blue);
+      font-size: 18px;
+      font-weight: 900;
+    }
+    .focus p { margin: 5px 0 0; color: #d1dbea; font-size: clamp(12px, .98vw, 19px); }
+    .focus strong { font-size: clamp(14px, 1.15vw, 22px); }
+    .controls {
+      position: absolute;
+      z-index: 10;
+      right: 22px;
+      top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      opacity: .14;
+      transition: opacity .16s ease;
+    }
+    .deck:hover .controls, .controls:focus-within { opacity: 1; }
+    .controls button {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(23,36,59,.16);
+      border-radius: 50%;
+      background: rgba(255,255,255,.94);
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .controls button:focus-visible { outline: 3px solid #79aaf2; outline-offset: 2px; }
+    .counter {
+      min-width: 54px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .progress {
+      position: absolute;
+      z-index: 9;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      background: rgba(40,112,216,.12);
+    }
+    .progress span { display: block; height: 100%; width: 11.111%; background: var(--blue); transition: width .2s ease; }
+    @media (max-width: 1100px) {
+      .slide { padding: 5.5% 5.7% 7%; }
+      .phase-card { min-height: 0; padding: 16px 14px; }
+      .phase-card li { margin-bottom: 5px; }
+      .month-row, .timeline-row { grid-template-columns: 145px repeat(14, minmax(0, 1fr)); gap: 4px; }
+      .month-row .months, .timeline-grid { gap: 4px; }
+      .milestone { grid-template-columns: 42px minmax(0, 1fr) 95px; gap: 8px; }
+      .milestone-id { width: 38px; height: 30px; }
+    }
+    @media print {
+      @page { size: 16in 9in; margin: 0; }
+      html, body { width: auto; height: auto; overflow: visible; background: #fff; }
+      .deck { width: 16in; height: auto; overflow: visible; box-shadow: none; }
+      .slide, .slide.active {
+        position: relative;
+        display: flex !important;
+        width: 16in;
+        height: 9in;
+        page-break-after: always;
+        break-after: page;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .controls, .progress { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" id="deck" aria-label="IT Transformation management presentation">
+    <section class="slide active cover" aria-label="Title">
+      <div class="cover-mark" aria-hidden="true"></div>
+      <p class="eyebrow">Management roadmap · 2026–2027</p>
+      <h1>IT Transformation<br>from readiness to test<br></h1>
+      <p class="lead">A phased, risk-controlled program to modernize the application estate, workplace and core infrastructure—with clear gates through year-end 2027.</p>
+      <div class="cover-meta">
+        <span class="pill"><span class="dot"></span>Quarterly value increments</span>
+        <span class="pill">No big-bang cutovers</span>
+        <span class="pill">2-week hypercare per migration wave</span>
+      </div>
+      <div class="footer"><span>IT Transformation Program</span><span>Management review · December 2026 · 01 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Executive summary">
+      <p class="eyebrow">Executive summary</p>
+      <h2>Mobilizing now; foundation delivery starts in January</h2>
+      <div class="status-banner"><span class="status-dot"></span><span>Current position: program charter and budget approved; application portfolio rationalization is in progress, due 18 December 2026.</span></div>
+      <div class="grid four" style="margin-bottom:28px">
+        <div class="card"><div class="big-number">118</div><div class="label">In-scope applications to rationalize and map</div></div>
+        <div class="card"><div class="big-number">2,400</div><div class="label">People included in the modern workplace rollout</div></div>
+        <div class="card"><div class="big-number">4</div><div class="label">Phases, from readiness through value harvest</div></div>
+        <div class="card"><div class="big-number">Dec ’27</div><div class="label">Target for formal handover and program closure</div></div>
+      </div>
+      <div class="grid two">
+        <div class="card blue">
+          <h3>Why this sequence</h3>
+          <p>Establish identity, cloud and operating foundations before scaling migrations—then retire legacy services only after validation.</p>
+        </div>
+        <div class="card teal">
+          <h3>How change is controlled</h3>
+          <p>Quarterly increments, validated rollback plans and a two-week hypercare window for every migration wave.</p>
+        </div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>02 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Roadmap at a glance">
+      <p class="eyebrow">The roadmap</p>
+      <h2>Four phases move from control to measurable completion</h2>
+      <div class="phase-grid">
+        <article class="phase-card">
+          <div class="phase-no">Phase 1 · Readiness</div>
+          <h3>Know what we have</h3>
+          <span class="period">Nov 2026 – Jan 2027</span>
+          <ul>
+            <li>Rationalize 118-app portfolio</li>
+            <li>Complete dependency mapping</li>
+            <li>Conclude vendor agreements</li>
+          </ul>
+        </article>
+        <article class="phase-card">
+          <div class="phase-no">Phase 2 · Foundation</div>
+          <h3>Build the platform</h3>
+          <span class="period">Jan – Apr 2027</span>
+          <ul>
+            <li>Cloud landing zone and network</li>
+            <li>Enterprise SSO and MFA</li>
+            <li>HR &amp; CRM pilot applications</li>
+          </ul>
+        </article>
+        <article class="phase-card">
+          <div class="phase-no">Phase 3 · Scale</div>
+          <h3>Modernize at pace</h3>
+          <span class="period">Apr – Sep 2027</span>
+          <ul>
+            <li>Workplace rollout for 2,400</li>
+            <li>Wave 2 core ERP &amp; finance apps</li>
+            <li>NIS2 / ISO 27001 pre-audit</li>
+          </ul>
+        </article>
+        <article class="phase-card">
+          <div class="phase-no">Phase 4 · Harvest</div>
+          <h3>Retire and transition</h3>
+          <span class="period">Sep – Dec 2027</span>
+          <ul>
+            <li>Decommission long-tail apps</li>
+            <li>Exit colocation data center</li>
+            <li>Handover to steady-state IT</li>
+          </ul>
+        </article>
+      </div>
+      <div class="card" style="margin-top:22px;padding:17px 22px">
+        <p style="margin:0;color:#53647b"><strong>Sequencing note:</strong> phase windows intentionally overlap; readiness and foundation work progress in parallel where prerequisites allow.</p>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>03 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Master schedule">
+      <p class="eyebrow">Master schedule</p>
+      <h2>Delivery is staged across the next four quarters</h2>
+      <div class="timeline-wrap" role="img" aria-label="Program activity timeline from November 2026 through December 2027">
+        <div class="month-row">
+          <span></span>
+          <div class="months">
+            <span>Nov ’26</span><span>Dec</span><span>Jan ’27</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+          </div>
+        </div>
+        <div class="timeline-row"><span class="timeline-name">Readiness &amp; vendors</span><div class="timeline-grid"><span class="bar" style="grid-column:1 / 4"></span></div></div>
+        <div class="timeline-row"><span class="timeline-name">Cloud &amp; identity foundation</span><div class="timeline-grid"><span class="bar teal" style="grid-column:3 / 7"></span></div></div>
+        <div class="timeline-row"><span class="timeline-name">Pilot apps · HR &amp; CRM</span><div class="timeline-grid"><span class="bar teal" style="grid-column:5 / 7"></span></div></div>
+        <div class="timeline-row"><span class="timeline-name">Workplace · 2,400</span><div class="timeline-grid"><span class="bar purple" style="grid-column:6 / 10"></span></div></div>
+        <div class="timeline-row"><span class="timeline-name">Wave 2 · ERP &amp; Finance</span><div class="timeline-grid"><span class="bar purple" style="grid-column:7 / 10"></span></div></div>
+        <div class="timeline-row"><span class="timeline-name">Audit &amp; decommission</span><div class="timeline-grid"><span class="bar gold" style="grid-column:9 / 15"></span></div></div>
+        <div class="timeline-row"><span class="timeline-name">Key gates</span><div class="timeline-grid"><span class="milestone-line" style="grid-column:2 / 4">M2 · portfolio</span><span class="milestone-line" style="grid-column:5 / 7">M3 · M4</span><span class="milestone-line" style="grid-column:9 / 12">M5 · M6</span><span class="milestone-line" style="grid-column:13 / 15">M7 · M8</span></div></div>
+      </div>
+      <div class="grid three" style="margin-top:18px">
+        <div class="label"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--blue);margin-right:8px"></span>Readiness</div>
+        <div class="label"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--teal);margin-right:8px"></span>Foundation</div>
+        <div class="label"><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--purple);margin-right:8px"></span>Scale · harvest</div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>04 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Milestone tracker">
+      <p class="eyebrow">Management gates</p>
+      <h2>Eight milestones make progress and accountability visible</h2>
+      <div class="milestone-list">
+        <div class="milestone">
+          <span class="milestone-id">M1</span>
+          <div><strong>Program charter &amp; budget approved</strong><span class="owner">Gate owner · Elena Vance</span></div>
+          <span class="state"><span class="status-dot"></span>Completed · Nov 12</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M2</span>
+          <div><strong>Application portfolio rationalization complete</strong><span class="owner">Gate owner · Marcus Lindqvist</span></div>
+          <span class="state progress"><span class="status-dot"></span>In progress · Dec 18</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M3</span>
+          <div><strong>Cloud landing zone &amp; network peering live</strong><span class="owner">Gate owner · Priya Nair</span></div>
+          <span class="when">Planned · Mar 31, 2027</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M4</span>
+          <div><strong>Workforce on enterprise SSO + MFA</strong><span class="owner">Gate owner · Jonas Weber</span></div>
+          <span class="when">Planned · Apr 15, 2027</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M5</span>
+          <div><strong>Modern workplace rollout complete</strong><span class="owner">Gate owner · Sofia Rossi</span></div>
+          <span class="when">Planned · Jul 31, 2027</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M6</span>
+          <div><strong>External NIS2 / ISO 27001 audit passed</strong><span class="owner">Gate owner · Jonas Weber</span></div>
+          <span class="when">Planned · Sep 15, 2027</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M7</span>
+          <div><strong>Legacy colocation contract terminated</strong><span class="owner">Gate owner · Priya Nair</span></div>
+          <span class="when">Planned · Nov 30, 2027</span>
+        </div>
+        <div class="milestone">
+          <span class="milestone-id">M8</span>
+          <div><strong>Formal BAU handover &amp; program closure</strong><span class="owner">Gate owner · Marcus Lindqvist</span></div>
+          <span class="when">Planned · Dec 15, 2027</span>
+        </div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>05 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Delivery controls">
+      <p class="eyebrow">Control points</p>
+      <h2>Scale only when the operational gates are met</h2>
+      <div class="grid two" style="flex:1">
+        <div class="card blue">
+          <h3>Foundation readiness</h3>
+          <div class="gate-list">
+            <div class="gate"><span class="gate-number">01</span><div><strong>Cloud environment is operable</strong><span>Automated account provisioning, network segmentation and centralized logging active.</span></div></div>
+            <div class="gate"><span class="gate-number">02</span><div><strong>Recovery is demonstrated</strong><span>DR failover drill passes at RPO ≤ 15 minutes and RTO ≤ 60 minutes.</span></div></div>
+            <div class="gate"><span class="gate-number">03</span><div><strong>Identity is ready for cutover</strong><span>Enterprise SSO + MFA reaches the full workforce; privileged admins receive hardware security keys.</span></div></div>
+          </div>
+        </div>
+        <div class="card teal">
+          <h3>Scale and exit safeguards</h3>
+          <div class="gate-list">
+            <div class="gate"><span class="gate-number">04</span><div><strong>Migrations are contained</strong><span>Wave 2 moves in scheduled weekend maintenance windows, with rollback plans and two-week hypercare.</span></div></div>
+            <div class="gate"><span class="gate-number">05</span><div><strong>People are prepared</strong><span>Role-based training delivered across six regional offices through the Change Champion Network.</span></div></div>
+            <div class="gate"><span class="gate-number">06</span><div><strong>Legacy is retired with evidence</strong><span>Confirm zero active traffic for 14 consecutive days before terminating the colocation contract.</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>06 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Readiness and immediate focus">
+      <p class="eyebrow">Immediate focus · December 2026</p>
+      <h2>Close the readiness work that protects the January start</h2>
+      <div class="grid two" style="margin-bottom:22px">
+        <div class="card gold">
+          <div class="label">Portfolio mapping · 118 applications</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px">
+            <div><div class="big-number" style="font-size:clamp(28px,2.7vw,52px)">18</div><div class="label">Tier 1 · mapped</div></div>
+            <div><div class="big-number" style="font-size:clamp(28px,2.7vw,52px);color:var(--gold)">46</div><div class="label">Tier 2 · open</div></div>
+            <div><div class="big-number" style="font-size:clamp(28px,2.7vw,52px);color:var(--gold)">54</div><div class="label">Tier 3 · open</div></div>
+          </div>
+          <p class="small" style="margin-top:20px">Tier 1 business-critical dependency mapping is complete; departmental and legacy tiers remain.</p>
+        </div>
+        <div class="card">
+          <h3>Two near-term deliverables</h3>
+          <div class="gate-list" style="margin-top:18px">
+            <div class="gate"><span class="gate-number" style="background:var(--gold-soft);color:var(--gold)">A</span><div><strong>Complete portfolio rationalization</strong><span>Milestone M2 · target 18 December 2026.</span></div></div>
+            <div class="gate"><span class="gate-number" style="background:var(--gold-soft);color:var(--gold)">B</span><div><strong>Conclude primary vendor agreements</strong><span>Listed as a Phase 1 exit criterion.</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card dark">
+        <div class="focus-row">
+          <div class="focus"><span class="focus-icon">1</span><div><strong>Maintain sponsor attention</strong><p>Resolve cross-team dependencies and vendor decisions before foundation work ramps up.</p></div></div>
+          <div class="focus"><span class="focus-icon">2</span><div><strong>Protect business capacity</strong><p>Reserve operational windows for pilots, weekend migrations and regional training.</p></div></div>
+        </div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>07 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="2027 outcomes and management focus">
+      <p class="eyebrow">Year-end outcomes</p>
+      <h2>By December 2027, transfer a modernized estate into operations</h2>
+      <div class="grid three" style="margin-bottom:24px">
+        <div class="card blue">
+          <div class="label">Identity &amp; workplace</div>
+          <h3 style="margin-top:14px">One managed experience</h3>
+          <p>Enterprise SSO + MFA across the workforce; modern workplace rollout completed for 2,400 people.</p>
+        </div>
+        <div class="card purple">
+          <div class="label">Applications &amp; compliance</div>
+          <h3 style="margin-top:14px">Core workloads moved</h3>
+          <p>HR, CRM and Wave 2 ERP / finance workloads progressed; external NIS2 / ISO 27001 audit passed.</p>
+        </div>
+        <div class="card gold">
+          <div class="label">Infrastructure &amp; operations</div>
+          <h3 style="margin-top:14px">Legacy retired, service owned</h3>
+          <p>Colocation exit completed; runbooks, SLAs and FinOps dashboards transferred to IT Operations.</p>
+        </div>
+      </div>
+      <div class="card dark" style="padding:30px 34px">
+        <p class="eyebrow" style="color:#8ab8ff;margin-bottom:12px">Management focus</p>
+        <div class="focus-row">
+          <div class="focus"><span class="focus-icon">✓</span><div><strong>Back the gates</strong><p>Do not trade away recovery, identity, security or rollback readiness to accelerate a date.</p></div></div>
+          <div class="focus"><span class="focus-icon">→</span><div><strong>Keep ownership clear</strong><p>Use named milestone owners and make BAU acceptance part of the delivery—not an afterthought.</p></div></div>
+        </div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>08 / 09</span></div>
+    </section>
+
+    <section class="slide" aria-label="Close">
+      <p class="eyebrow">A controlled path to transformation</p>
+      <h2 style="max-width:1200px">Readiness first.<br>Scale with evidence.<br>Hand over with confidence.</h2>
+      <p class="lead">Next checkpoint: complete application portfolio rationalization and primary vendor agreements, then enter the foundation phase with clear operational gates.</p>
+      <div class="grid three" style="margin-top:40px">
+        <div class="card blue"><div class="label">Now</div><h3 style="margin-top:12px">Close readiness</h3><p>Portfolio · dependencies · vendors</p></div>
+        <div class="card teal"><div class="label">Jan–Apr 2027</div><h3 style="margin-top:12px">Prove the foundation</h3><p>Cloud · identity · pilot applications</p></div>
+        <div class="card gold"><div class="label">By Dec 2027</div><h3 style="margin-top:12px">Harvest and transition</h3><p>Decommission · BAU handover</p></div>
+      </div>
+      <div class="footer"><span>IT Transformation · Management roadmap</span><span>09 / 09</span></div>
+    </section>
+
+    <nav class="controls" aria-label="Presentation controls">
+      <button type="button" id="prev" aria-label="Previous slide" title="Previous slide (←)">←</button>
+      <span class="counter" id="counter" aria-live="polite">1 / 9</span>
+      <button type="button" id="next" aria-label="Next slide" title="Next slide (→)">→</button>
+    </nav>
+    <div class="progress" aria-hidden="true"><span id="progress"></span></div>
+  </main>
+  <script>
+    (() => {
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const counter = document.getElementById("counter");
+      const progress = document.getElementById("progress");
+      let index = 0;
+
+      function show(next) {
+        index = Math.max(0, Math.min(slides.length - 1, next));
+        slides.forEach((slide, i) => {
+          slide.classList.toggle("active", i === index);
+          slide.setAttribute("aria-hidden", String(i !== index));
+        });
+        counter.textContent = `${index + 1} / ${slides.length}`;
+        progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+      }
+
+      document.getElementById("prev").addEventListener("click", () => show(index - 1));
+      document.getElementById("next").addEventListener("click", () => show(index + 1));
+      document.addEventListener("keydown", event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+          event.preventDefault();
+          show(index + 1);
+        } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+          event.preventDefault();
+          show(index - 1);
+        } else if (event.key === "Home") {
+          show(0);
+        } else if (event.key === "End") {
+          show(slides.length - 1);
+        }
+      });
+
+      show(0);
+    })();
+  </script>
+</body>
+</html>
