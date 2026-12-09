@@ -2,7 +2,7 @@
   "name": "agent-cowork",
   "displayName": "Agent Cowork",
   "description": "%extension.description%",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "publisher": "AdrianGruenberg",
   "icon": "resources/icon.png",
   "license": "MIT",
