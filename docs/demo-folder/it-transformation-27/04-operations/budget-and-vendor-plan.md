@@ -1,7 +1,6 @@
 # Budget Allocation & Vendor Consolidation
 
-**Workstream Lead:** Henrik Solberg (IT Finance & Procurement Partner)  
-**Approved Envelope:** **€5.30M** across FY 2026–2027, targeting **€1.40M/year** in recurring run-rate savings starting Q1 2028.
+**Workstream Lead:** Henrik Solberg (IT Finance & Procurement Partner) **Approved Envelope:** **€5.30M** across FY 2026–2027, targeting **€1.40M/year** in recurring run-rate savings starting Q1 2028.
 
 ---
 
@@ -20,13 +19,13 @@ pie showData
 
 ## Financial Plan (CAPEX vs. OPEX)
 
-| Workstream / Cost Category | CAPEX (€k) | OPEX (€k) | Total (€k) | Spent YTD (€k) | Forecast Status |
-| :--- | ---: | ---: | ---: | ---: | :---: |
-| Cloud Migration & Landing Zone | 1,550 | 750 | **2,300** | 120 | On Budget |
-| Modern Workplace & Devices | 1,250 | 500 | **1,750** | 85 | On Budget |
-| Change Management & Training | 150 | 500 | **650** | 40 | On Budget |
-| PMO & Contingency Reserve (10%) | 200 | 400 | **600** | 35 | Unallocated |
-| **Total Program Envelope** | **3,150** | **2,150** | **5,300** | **280** | **GREEN** |
+| CAPEX (€k) | Forecast Status | OPEX (€k) | Total (€k) | Workstream / Cost Category | Spent YTD (€k) |
+| --- | --- | --- | --- | --- | --- |
+| 1,250 | On Budget | 500 | **1,750** | Modern Workplace & Devices | 85 |
+| 150 | On Budget | 500 | **650** | Change Management & Training | 40 |
+| 1,550 | On Budget | 750 | **2,300** | Cloud Migration & Landing Zone | 120 |
+| 200 | Unallocated | 400 | **600** | PMO & Contingency Reserve (10%) | 35 |
+| **3,150** | **GREEN** | **2,150** | **5,300** | **Total Program Envelope** | **280** |
 
 ---
 
@@ -35,7 +34,7 @@ pie showData
 Eliminating overlapping SaaS licenses and legacy colocation contracts funds **65% of the transformation OPEX** by Q4 2027.
 
 | Capability Domain | Current Vendors | Target Vendors | Action / Consolidation Note | Est. Annual Savings |
-| :--- | :---: | :---: | :--- | ---: |
+| --- | --- | --- | --- | --- |
 | **Chat & Video Conferencing** | 4 | 1 | Retire ~~LegacyChat~~ & ~~WebMeet Pro~~; standardize on unified suite | €240k |
 | **Cloud & Colocation Hosting** | 6 | 2 | Exit ~~EuroColo DC-1 & DC-2~~; consolidate on primary EU cloud | €580k |
 | **Identity & Access (IAM)** | 3 | 1 | Consolidate on single Enterprise IdP with hardware MFA | €135k |

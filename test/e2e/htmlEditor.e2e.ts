@@ -239,6 +239,50 @@ describe('HTML editor (real VS Code)', function () {
     await s.waitForDocument('html/one-pager.html', (t) => t === src, 6000);
   });
 
+  it('keeps editing after a pause on a trailing space (edit ack and auto-save)', async () => {
+    const s = vscodeSession();
+    const src = corpus('one-pager.html');
+    const { deck } = await openHtml('html/one-pager.html', src);
+    await clickIn(deck, '#ziele h2');
+    await s.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+    // The browser types a trailing space as U+00A0; the file gets a plain space.
+    await s.type(' A ');
+    await s.waitForDocument('html/one-pager.html', (t) => t.includes('Ziele A </h2>'), 6000);
+    await waitFor(async () => !(await s.isDirty('html/one-pager.html')), 5000, 'auto-saved');
+    await s.page.waitForTimeout(600);
+    assert.ok(
+      await deck.evaluate(() => {
+        const h = document.querySelector('#ziele h2')!;
+        return h.getAttribute('contenteditable') === 'true' && document.activeElement === h;
+      }),
+      'still editing after the write and the save'
+    );
+    await s.type('B');
+    await s.press('Escape');
+    const text = await s.waitForDocument('html/one-pager.html', (t) => t.includes('Ziele A B</h2>'), 6000);
+    assert.strictEqual(text, src.replace('<h2>1. Ziele</h2>', '<h2>1. Ziele A B</h2>'));
+  });
+
+  it('edit mode: clicks never reach the deck (its own click handlers stay silent)', async () => {
+    const src = `<!doctype html>
+<html><head><title>t</title></head><body>
+<section id="s1"><h2>Title</h2><div id="tab" class="tab">Tab</div><div id="card"><span>Card</span></div>
+<label><input id="cb" type="checkbox"> Check</label></section>
+<script>
+window.__hits = 0;
+for (const el of [document.getElementById('tab'), document.getElementById('card'), document.body]) {
+  for (const t of ['mousedown', 'pointerdown', 'mouseup', 'click']) el.addEventListener(t, () => window.__hits++);
+}
+document.addEventListener('click', () => window.__hits++);
+</script>
+</body></html>
+`;
+    const { deck } = await openHtml('html/clicks.html', src);
+    for (const sel of ['#tab', '#card span', '#s1 h2', '#cb']) await clickIn(deck, sel);
+    assert.strictEqual(await deck.evaluate(() => (window as any).__hits), 0);
+    assert.strictEqual(await deck.evaluate(() => (document.getElementById('cb') as HTMLInputElement).checked), false);
+  });
+
   it('bold on and off through the toolbar is byte-identical', async () => {
     const s = vscodeSession();
     const src = corpus('scroll-snap.html');

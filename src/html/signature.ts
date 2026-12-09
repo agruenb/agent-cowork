@@ -4,6 +4,8 @@
  * signature differs from the source signature was changed by the page's own script and is
  * read-only.
  *
+ * Non-breaking spaces count as plain spaces (see `write`).
+ *
  * Attributes are ignored: decks add classes and inline styles at runtime all the time, and
  * that does not make the text any less editable.
  */
@@ -43,7 +45,9 @@ function write<N>(node: N, a: SigAdapter<N>, out: string[]): void {
     if (a.skip?.(child)) continue;
     switch (a.kind(child)) {
       case SigKind.Text:
-        out.push('"', a.text(child), '"');
+        // The browser types U+00A0 where a space would collapse (end of a line, next to
+        // another space); the file gets a plain space there. Both read the same.
+        out.push('"', a.text(child).replace(/\u00a0/g, ' '), '"');
         break;
       case SigKind.Element:
         out.push('<', a.tag(child), '>');

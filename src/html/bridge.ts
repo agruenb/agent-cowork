@@ -618,6 +618,8 @@ import {
 
   const isMod = (e: KeyboardEvent | MouseEvent) => e.metaKey || e.ctrlKey;
 
+  const FORM_CONTROLS = 'input, select, textarea, button, label, summary, option';
+
   // Pointer events: in edit mode, clicks on editable text place the caret and never reach the deck.
   const pointerTypes = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend', 'auxclick', 'contextmenu'];
   for (const type of pointerTypes) {
@@ -656,6 +658,14 @@ import {
           focusBox(boxTarget(target));
           reportSelection();
         }
+        // Edit mode: clicks select, they never reach the deck (tabs, slide clicks, links,
+        // checkboxes, <details>, buttons). Text selection on read-only text stays possible,
+        // so only form controls lose their mousedown default (focus, opening a <select>).
+        if ((type === 'mousedown' || type === 'pointerdown') && target instanceof Element && target.closest(FORM_CONTROLS)) {
+          e.preventDefault();
+        }
+        if (type === 'click' || type === 'dblclick' || type === 'auxclick') e.preventDefault();
+        e.stopImmediatePropagation();
       },
       true
     );
